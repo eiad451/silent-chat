@@ -71,7 +71,7 @@ already give. My recommendation is this small repo.
 - owner-only Silent Developer section, gated on user id 7933531187: force update prompt,
   feature flags, debug and logs, developer credit toggle, glass theme default, hide typing,
   local-only deletes
-- Settings rows: Silent Support (@Hgabvbot), Updates (@SilentInkCo), Report a problem (copies
-  version and device model, opens the support chat), Help and FAQ screen
+- Settings rows: Updates (@SilentInkCo), Report a problem (copies version and device model,
+  opens the GitHub issue tracker), Help and FAQ screen
 - the glass theme registered as the first built-in theme, so it is one tap away and the
   default for a fresh install

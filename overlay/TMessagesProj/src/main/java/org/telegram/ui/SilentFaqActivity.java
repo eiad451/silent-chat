@@ -49,7 +49,8 @@ public class SilentFaqActivity extends BaseFragment {
         tv.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2));
         tv.setPadding(AndroidUtilities.dp(21), AndroidUtilities.dp(18), AndroidUtilities.dp(21), AndroidUtilities.dp(24));
         tv.setText("Silent Chat, developed by Eiad Hossam \u00A9 2026\n"
-                + "Built on Telegram for Android, licensed under GPL-2.0. Not affiliated with Telegram.");
+                + "Unofficial client built on the open-source Telegram for Android code (GPL-2.0). "
+                + "Uses the Telegram API; not affiliated with or endorsed by Telegram.");
         content.addView(tv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
@@ -76,6 +77,11 @@ public class SilentFaqActivity extends BaseFragment {
         scroll.addView(content, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         ((FrameLayout) fragmentView).addView(scroll, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
+        addQuestion("What is Silent Chat?",
+                "Silent Chat is an unofficial client built from the open-source Telegram for Android code. "
+                        + "It uses the Telegram API and is part of the Telegram ecosystem. It is not affiliated with, "
+                        + "endorsed by or produced by Telegram. Sponsored messages in channels are shown exactly as "
+                        + "Telegram provides them; this app does not block or hide them.");
         addQuestion("How do I log in?",
                 "Enter your phone number. Telegram sends the code to your other signed-in devices if you have any, otherwise by SMS or a phone call. If you turned on two-step verification, enter that password next.");
         addQuestion("How do I change the wallpaper?",
@@ -85,7 +91,7 @@ public class SilentFaqActivity extends BaseFragment {
         addQuestion("How do I update?",
                 "Open the Updates row in Settings, or download the new version from the same place you got this one. Android installs it over the old version as long as it is signed with the same key.");
         addQuestion("Something is broken",
-                "Settings, then Report a problem. It copies your app version and device model and opens the support chat, so paste the text there.");
+                "Settings, then Report a problem. It copies your app version and device model and opens the issue tracker for this app on GitHub, so paste the text into a new issue.");
 
         addFooter();
 

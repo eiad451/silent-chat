@@ -5,9 +5,11 @@ Silent Chat for Android, built from the open-source Telegram client.
 - Package: com.eiad.silentchat
 - Developer: Eiad Hossam
 - Copyright © 2026 Eiad Hossam. Branding and additions by him; the Telegram client it is built from is GPL-2.0, upstream copyrights intact.
-- Support: t.me/Hgabvbot - Updates: t.me/SilentInkCo
+- Updates: t.me/SilentInkCo - Issues and support: https://github.com/eiad451/silent-chat/issues
 
-This is an unofficial client, not affiliated with Telegram. Full source for this exact
+This is an unofficial client that uses the Telegram API and is part of the Telegram ecosystem.
+It is not affiliated with, endorsed by or produced by Telegram. Sponsored messages in channels
+are shown exactly as Telegram provides them; this app does not block or hide them. Full source for this exact
 build is this repository at this tag, under GPL-2.0, as the licence requires.
 
 Verify the download against SHA256SUMS.txt.

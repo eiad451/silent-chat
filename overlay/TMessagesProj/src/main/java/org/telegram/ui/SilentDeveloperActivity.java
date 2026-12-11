@@ -129,10 +129,6 @@ public class SilentDeveloperActivity extends BaseFragment {
         addSwitch("silent_branding_badge", true, "Show developer credit", "Your name under the app version in About");
         addSwitch("silent_glass_default", true, "Glass theme as default", "New installs open with Silent Glass Dark");
 
-        addTitle("Silent");
-        addSwitch("silent_hide_typing", false, "Hide typing indicator", "Client side only, for this device");
-        addSwitch("silent_local_only_deletes", false, "Local-only message delete", "Delete from this device without the server request");
-
         return fragmentView;
     }
 

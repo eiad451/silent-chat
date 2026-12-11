@@ -15,11 +15,16 @@ Changes made by Eiad Hossam for Silent Chat:
 - new launcher icon, adaptive icon, round icon and intro logo
 - the Silent Glass Dark (Killua) theme added as a built-in theme and set as the default
 - an owner-only developer section, shown only for Telegram user id 7933531187
-- support links: @Hgabvbot (support chat), @SilentInkCo (updates channel), in-app FAQ,
-  and a report-a-problem entry that pre-fills the app version and device model
+- support links: @SilentInkCo (updates channel), the project's GitHub issue tracker for
+  support, an in-app FAQ, and a report-a-problem entry that copies the app version and device
+  model and opens the issue tracker
 - unused UI languages and bundled offline translation packs removed to reduce size
 
 The four DEX files and the native libraries that implement MTProto and the cryptography are
 unmodified upstream code. No change was made to the protocol or the encryption.
+
+This is an unofficial client that uses the Telegram API and is part of the Telegram ecosystem. It is
+not affiliated with, endorsed by or produced by Telegram. Sponsored messages in channels are shown
+exactly as Telegram provides them; this build does not block or hide them.
 
 Full corresponding source for every published binary is this repository at the released tag.

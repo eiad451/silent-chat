@@ -5,11 +5,19 @@ and icon, a built-in glass theme set as the default, an owner-only developer sec
 support/updates rows. The messaging core is upstream Telegram Android, unmodified: same
 MTProto, same cryptography, same login.
 
-Developer: Eiad Hossam - Support: t.me/Hgabvbot - Updates: t.me/SilentInkCo
+Developer: Eiad Hossam - Updates: t.me/SilentInkCo - Issues: https://github.com/eiad451/silent-chat/issues
 
 Copyright © 2026 Eiad Hossam (branding, additions, this distribution). The Telegram for Android
 client this is built from is GPL-2.0, Copyright (C) 2013-2026 Nikolai Kudryavtsev and Telegram
 contributors; see COPYRIGHT, NOTICE and LICENSE.
+
+## Disclosure
+
+Silent Chat is an unofficial client that uses the Telegram API and is part of the Telegram
+ecosystem. It is not affiliated with, endorsed by or produced by Telegram, and it uses no
+Telegram logo or trademark. Sponsored messages in channels are shown exactly as Telegram
+provides them: this app does not block, hide or alter them, and it does not interfere with
+read receipts, typing status, self-destructing content or any other basic Telegram feature.
 
 ## What is in this repository
 

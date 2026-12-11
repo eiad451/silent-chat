@@ -9,19 +9,18 @@
      }
  
  
-@@ -837,6 +837,11 @@
+@@ -837,6 +837,10 @@
          items.add(UItem.asHeader(getString(R.string.SettingsHelp)));
          items.add(SettingCell.Factory.of(17, IconBackgroundColors.ORANGE.top, IconBackgroundColors.ORANGE.bottom, R.drawable.settings_ask, getString(R.string.AskAQuestion)));
          items.add(SettingCell.Factory.of(18, IconBackgroundColors.BLUE_LIGHT.top, IconBackgroundColors.BLUE_LIGHT.bottom, R.drawable.settings_faq, getString(R.string.TelegramFAQ)));
-+        items.add(SettingCell.Factory.of(26, IconBackgroundColors.GREEN.top, IconBackgroundColors.GREEN.bottom, R.drawable.settings_ask, "Silent Support", "@Hgabvbot"));
 +        items.add(SettingCell.Factory.of(27, IconBackgroundColors.PURPLE.top, IconBackgroundColors.PURPLE.bottom, R.drawable.settings_features, "Updates", "@SilentInkCo"));
-+        items.add(SettingCell.Factory.of(28, IconBackgroundColors.RED.top, IconBackgroundColors.RED.bottom, R.drawable.settings_policy, "Report a problem", "Sends the version and your device model"));
-+        items.add(SettingCell.Factory.of(29, IconBackgroundColors.CYAN.top, IconBackgroundColors.CYAN.bottom, R.drawable.settings_faq, "Help and FAQ", "Login, wallpaper, updates"));
++        items.add(SettingCell.Factory.of(28, IconBackgroundColors.RED.top, IconBackgroundColors.RED.bottom, R.drawable.settings_policy, "Report a problem", "Opens GitHub issues, copies your version"));
++        items.add(SettingCell.Factory.of(29, IconBackgroundColors.CYAN.top, IconBackgroundColors.CYAN.bottom, R.drawable.settings_faq, "Help and FAQ", "Login, wallpaper, updates, disclosure"));
 +
          items.add(SettingCell.Factory.of(23, IconBackgroundColors.PURPLE.top, IconBackgroundColors.PURPLE.bottom, R.drawable.settings_features, getString(R.string.TelegramFeatures)));
          items.add(SettingCell.Factory.of(19, IconBackgroundColors.GREEN.top, IconBackgroundColors.GREEN.bottom, R.drawable.settings_policy, getString(R.string.PrivacyPolicy)));
  
-@@ -848,6 +853,12 @@
+@@ -848,6 +852,12 @@
              items.add(SettingCell.Factory.of(22, 0xFFF45255, 0xFFDF3955, 0, getString(R.string.DebugClearLogs)));
          }
  
@@ -34,15 +33,12 @@
          items.add(UItem.asCustomShadow(versionView));
      }
  
-@@ -907,6 +918,31 @@
+@@ -907,6 +917,28 @@
              return;
          }
          switch (item.id) {
 +            case 24:
 +                presentSettingFragment(new SilentDeveloperActivity());
-+                break;
-+            case 26:
-+                getMessagesController().openByUserName("Hgabvbot", this, 1);
 +                break;
 +            case 27:
 +                getMessagesController().openByUserName("SilentInkCo", this, 1);
@@ -55,8 +51,8 @@
 +                if (cm != null) {
 +                    cm.setPrimaryClip(android.content.ClipData.newPlainText("Silent Chat diagnostics", diag));
 +                }
-+                Toast.makeText(getContext(), "Diagnostics copied, paste it in the chat", Toast.LENGTH_SHORT).show();
-+                getMessagesController().openByUserName("Hgabvbot", this, 1);
++                Toast.makeText(getContext(), "Version copied. Paste it into the issue.", Toast.LENGTH_SHORT).show();
++                org.telegram.messenger.browser.Browser.openUrl(getParentActivity(), "https://github.com/eiad451/silent-chat/issues");
 +                break;
 +            }
 +            case 29:
