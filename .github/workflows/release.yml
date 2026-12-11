@@ -227,8 +227,11 @@ jobs:
             --target "${{ inputs.build_commit }}" \
             --latest \
             "out/Silent-Chat-${{ inputs.version }}.apk"
-          gh release view "${{ inputs.tag }}" --json url,isLatest,assets \
-            --jq '{url: .url, isLatest: .isLatest, assets: [.assets[].name]}'
+          # gh has no isLatest field; ask the API which release GitHub calls Latest
+          gh release view "${{ inputs.tag }}" --json url,tagName,assets \
+            --jq '{url: .url, tag: .tagName, assets: [.assets[].name]}'
+          echo -n 'latest release: '
+          gh api "repos/${{ github.repository }}/releases/latest" --jq .tag_name
 
       - name: Remove the previous release and its tag
         if: inputs.dry_run != 'true' && inputs.previous_tag != ''
