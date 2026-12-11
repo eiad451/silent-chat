@@ -22,6 +22,10 @@ on:
         description: 'source-tarball run id that produced the source archive'
         required: true
         default: ''
+      dry_run:
+        description: 'true = fetch and verify only, do not create the tag or the release'
+        required: true
+        default: 'false'
 
 permissions:
   contents: write
@@ -79,6 +83,7 @@ jobs:
           } >> notes.md
 
       - name: Create the tag and the release
+        if: inputs.dry_run != 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
