@@ -7,6 +7,10 @@ MTProto, same cryptography, same login.
 
 Developer: Eiad Hossam - Support: t.me/Hgabvbot - Updates: t.me/SilentInkCo
 
+Copyright © 2026 Eiad Hossam (branding, additions, this distribution). The Telegram for Android
+client this is built from is GPL-2.0, Copyright (C) 2013-2026 Nikolai Kudryavtsev and Telegram
+contributors; see COPYRIGHT, NOTICE and LICENSE.
+
 ## What is in this repository
 
 This repo does not vendor Telegram's source. It pins the upstream commit and carries only

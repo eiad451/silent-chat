@@ -5,7 +5,7 @@
          subtitleView.setText(sb);
  
 -        versionView.setText(getVersionName());
-+        versionView.setText(getVersionName() + "\nDeveloped by Eiad Hossam");
++        versionView.setText(getVersionName() + "\nDeveloped by Eiad Hossam\n\u00A9 2026 Eiad Hossam");
      }
  
  

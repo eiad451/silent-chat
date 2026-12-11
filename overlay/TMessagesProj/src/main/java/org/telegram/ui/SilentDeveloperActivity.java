@@ -120,6 +120,7 @@ public class SilentDeveloperActivity extends BaseFragment {
 
         addTitle("Build");
         addInfo("Silent Chat " + BuildVars.BUILD_VERSION_STRING + "  -  owner tools, visible only to user id " + OWNER_ID);
+        addInfo("Developed by Eiad Hossam \u00A9 2026\nBuilt on Telegram for Android, GPL-2.0");
         addSwitch("silent_force_update", false, "Force update prompt", "Show the update prompt to every user on next launch");
         addSwitch("silent_feature_flags", false, "Experimental feature flags", "Enable unfinished features on this device only");
         addSwitch("silent_logs", BuildVars.LOGS_ENABLED, "Debug and logs screen", "Write verbose logs and expose the log viewer");

@@ -43,6 +43,16 @@ public class SilentFaqActivity extends BaseFragment {
         content.addView(a, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     }
 
+    private void addFooter() {
+        TextView tv = new TextView(getContext());
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
+        tv.setTextColor(Theme.getColor(Theme.key_windowBackgroundWhiteGrayText2));
+        tv.setPadding(AndroidUtilities.dp(21), AndroidUtilities.dp(18), AndroidUtilities.dp(21), AndroidUtilities.dp(24));
+        tv.setText("Silent Chat, developed by Eiad Hossam \u00A9 2026\n"
+                + "Built on Telegram for Android, licensed under GPL-2.0. Not affiliated with Telegram.");
+        content.addView(tv, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+    }
+
     @Override
     public View createView(Context context) {
         actionBar.setBackButtonImage(R.drawable.ic_ab_back);
@@ -76,6 +86,8 @@ public class SilentFaqActivity extends BaseFragment {
                 "Open the Updates row in Settings, or download the new version from the same place you got this one. Android installs it over the old version as long as it is signed with the same key.");
         addQuestion("Something is broken",
                 "Settings, then Report a problem. It copies your app version and device model and opens the support chat, so paste the text there.");
+
+        addFooter();
 
         return fragmentView;
     }

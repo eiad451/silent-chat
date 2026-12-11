@@ -1,0 +1,15 @@
+Copyright (C) 2026 Eiad Hossam
+
+This copyright covers the Silent Chat branding, the additions made for this build, and the
+distribution of this build. It does not cover the Telegram for Android client it is built
+from: that code remains Copyright (C) 2013-2026 Nikolai Kudryavtsev and Telegram
+contributors, licensed under GPL-2.0.
+
+Silent Chat is a modified build of Telegram for Android
+(https://github.com/TelegramMessenger/Telegram-Android), distributed under the GNU General
+Public License version 2. The upstream copyright notices and the full licence text are kept
+intact in LICENSE and NOTICE, and every published binary ships with its complete
+corresponding source.
+
+The full list of changes made for Silent Chat is in NOTICE. The app does not claim to be an
+official Telegram client and is not affiliated with Telegram.
