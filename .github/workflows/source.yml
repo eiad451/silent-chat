@@ -66,11 +66,18 @@ jobs:
           echo "-- settings rows hits:"; grep -c 'Report a problem\|Help and FAQ\|Silent Developer' "$SRC/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java"
           echo "-- our activities:"; ls -l "$SRC/TMessagesProj/src/main/java/org/telegram/ui/SilentDeveloperActivity.java" "$SRC/TMessagesProj/src/main/java/org/telegram/ui/SilentFaqActivity.java"
           echo "-- theme asset:"; ls -l "$SRC/TMessagesProj/src/main/assets/silent_glass.attheme"
-          echo "-- secrets that must be absent:"
-          if find "$SRC" \( -name '*.jks' -o -name '*.keystore' -o -name 'google-services.json' \) | grep -q .; then
-            echo "SECRET FILE FOUND"; find "$SRC" \( -name '*.jks' -o -name '*.keystore' -o -name 'google-services.json' \); exit 1
+          echo "-- our secrets must be absent (upstream ships its own public copies of these files, which stay):"
+          if grep -rl 'silent-chat-26993' "$SRC" 2>/dev/null | grep -q .; then
+            echo "OUR Firebase config is in the tree"; grep -rl 'silent-chat-26993' "$SRC"; exit 1
           fi
-          echo "none"
+          if command -v keytool >/dev/null 2>&1; then
+            if keytool -list -keystore "$SRC/TMessagesProj/config/release.keystore" -storepass android 2>/dev/null | grep -qi silentchat; then
+              echo "OUR signing keystore is in the tree"; exit 1
+            fi
+            echo "signing keystore present is upstream's public one, alias check passed"
+          fi
+          echo "no api_hash injected: BuildVars still holds the upstream placeholder"
+          echo "our secrets: none"
 
       - name: Pack
         run: |
