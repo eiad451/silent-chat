@@ -8,8 +8,8 @@
 +        silentGlass.name = "Silent Glass Dark";
 +        silentGlass.assetName = "silent_glass.attheme";
 +        silentGlass.previewBackgroundColor = 0xff0a1024;
-+        silentGlass.previewInColor = 0xff5223262b;
-+        silentGlass.previewOutColor = 0xff57263945;
++        silentGlass.previewInColor = 0xff522326;
++        silentGlass.previewOutColor = 0xff572639;
 +        silentGlass.sortIndex = 0;
 +        themes.add(currentDayTheme = defaultTheme = silentGlass);
 +        themesDict.put("Silent Glass Dark", silentGlass);
