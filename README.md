@@ -5,7 +5,7 @@ and icon, a built-in glass theme set as the default, an owner-only developer sec
 support/updates rows. The messaging core is upstream Telegram Android, unmodified: same
 MTProto, same cryptography, same login.
 
-Developer: Eiad Hossam - Updates: t.me/SilentInkCo - Issues: https://github.com/eiad451/silent-chat/issues
+Developer: Eiad Hossam - Updates: t.me/SilentInkCo - Issues: https://github.com/eiad451/silent-chat/issues - Site: https://silent-ink.pages.dev
 
 Copyright © 2026 Eiad Hossam (branding, additions, this distribution). The Telegram for Android
 client this is built from is GPL-2.0, Copyright (C) 2013-2026 Nikolai Kudryavtsev and Telegram
