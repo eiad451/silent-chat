@@ -1,0 +1,25 @@
+Silent Chat
+Copyright (C) 2026 Eiad Hossam
+
+This program is free software; you can redistribute it and/or modify it under the terms of
+the GNU General Public License version 2 as published by the Free Software Foundation.
+
+Silent Chat is a modified build of Telegram for Android.
+
+Upstream: Telegram Messenger LLP / Telegram FZ-LLC, "Telegram for Android",
+https://github.com/TelegramMessenger/Telegram-Android, licensed under GPL-2.0.
+Copyright (C) 2013-2026 Nikolai Kudryavtsev and Telegram contributors.
+
+Changes made by Eiad Hossam for Silent Chat:
+- application id changed to com.eiad.silentchat, application name changed to Silent Chat
+- new launcher icon, adaptive icon, round icon and intro logo
+- the Silent Glass Dark (Killua) theme added as a built-in theme and set as the default
+- an owner-only developer section, shown only for Telegram user id 7933531187
+- support links: @Hgabvbot (support chat), @SilentInkCo (updates channel), in-app FAQ,
+  and a report-a-problem entry that pre-fills the app version and device model
+- unused UI languages and bundled offline translation packs removed to reduce size
+
+The four DEX files and the native libraries that implement MTProto and the cryptography are
+unmodified upstream code. No change was made to the protocol or the encryption.
+
+Full corresponding source for every published binary is this repository at the released tag.

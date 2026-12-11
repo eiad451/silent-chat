@@ -1,0 +1,28 @@
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/Theme.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/Theme.java
+@@ -3689,6 +3689,16 @@
+ 
+         SharedPreferences themeConfig = ApplicationLoader.applicationContext.getSharedPreferences("themeconfig", Activity.MODE_PRIVATE);
+ 
++        ThemeInfo silentGlass = new ThemeInfo();
++        silentGlass.name = "Silent Glass Dark";
++        silentGlass.assetName = "silent_glass.attheme";
++        silentGlass.previewBackgroundColor = 0xff0a1024;
++        silentGlass.previewInColor = 0xff5223262b;
++        silentGlass.previewOutColor = 0xff57263945;
++        silentGlass.sortIndex = 0;
++        themes.add(currentDayTheme = defaultTheme = silentGlass);
++        themesDict.put("Silent Glass Dark", silentGlass);
++
+         ThemeInfo themeInfo = new ThemeInfo();
+         themeInfo.name = "Blue";
+         themeInfo.assetName = "bluebubbles.attheme";
+@@ -3712,7 +3722,7 @@
+                 new int[]    {          0,                             52,                            46,                            57,                            45,                            64,                            52,                            35,                            36,                            41,                            50,                            50,                            35,                            38,                            37,                            30 }
+                 );
+         sortAccents(themeInfo);
+-        themes.add(currentDayTheme = defaultTheme = themeInfo);
++        themes.add(themeInfo);
+         themesDict.put("Blue", themeInfo);
+ 
+         themeInfo = new ThemeInfo();

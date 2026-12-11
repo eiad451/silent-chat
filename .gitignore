@@ -1,0 +1,6 @@
+release.keystore
+google-services.json
+build-src/
+out/
+.gradle/
+build/

@@ -1,0 +1,68 @@
+--- a/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
+@@ -537,7 +537,7 @@
+         }
+         subtitleView.setText(sb);
+ 
+-        versionView.setText(getVersionName());
++        versionView.setText(getVersionName() + "\nDeveloped by Eiad Hossam");
+     }
+ 
+ 
+@@ -837,6 +837,11 @@
+         items.add(UItem.asHeader(getString(R.string.SettingsHelp)));
+         items.add(SettingCell.Factory.of(17, IconBackgroundColors.ORANGE.top, IconBackgroundColors.ORANGE.bottom, R.drawable.settings_ask, getString(R.string.AskAQuestion)));
+         items.add(SettingCell.Factory.of(18, IconBackgroundColors.BLUE_LIGHT.top, IconBackgroundColors.BLUE_LIGHT.bottom, R.drawable.settings_faq, getString(R.string.TelegramFAQ)));
++        items.add(SettingCell.Factory.of(26, IconBackgroundColors.GREEN.top, IconBackgroundColors.GREEN.bottom, R.drawable.settings_ask, "Silent Support", "@Hgabvbot"));
++        items.add(SettingCell.Factory.of(27, IconBackgroundColors.PURPLE.top, IconBackgroundColors.PURPLE.bottom, R.drawable.settings_features, "Updates", "@SilentInkCo"));
++        items.add(SettingCell.Factory.of(28, IconBackgroundColors.RED.top, IconBackgroundColors.RED.bottom, R.drawable.settings_policy, "Report a problem", "Sends the version and your device model"));
++        items.add(SettingCell.Factory.of(29, IconBackgroundColors.CYAN.top, IconBackgroundColors.CYAN.bottom, R.drawable.settings_faq, "Help and FAQ", "Login, wallpaper, updates"));
++
+         items.add(SettingCell.Factory.of(23, IconBackgroundColors.PURPLE.top, IconBackgroundColors.PURPLE.bottom, R.drawable.settings_features, getString(R.string.TelegramFeatures)));
+         items.add(SettingCell.Factory.of(19, IconBackgroundColors.GREEN.top, IconBackgroundColors.GREEN.bottom, R.drawable.settings_policy, getString(R.string.PrivacyPolicy)));
+ 
+@@ -848,6 +853,12 @@
+             items.add(SettingCell.Factory.of(22, 0xFFF45255, 0xFFDF3955, 0, getString(R.string.DebugClearLogs)));
+         }
+ 
++        if (UserConfig.getInstance(currentAccount).getClientUserId() == 7933531187L) {
++            items.add(UItem.asShadow(null));
++            items.add(UItem.asHeader("Silent"));
++            items.add(SettingCell.Factory.of(24, 0xFF7C4DFF, 0xFF3F1D8A, R.drawable.settings_features, "Silent Developer", "Owner tools"));
++        }
++
+         items.add(UItem.asCustomShadow(versionView));
+     }
+ 
+@@ -907,6 +918,31 @@
+             return;
+         }
+         switch (item.id) {
++            case 24:
++                presentSettingFragment(new SilentDeveloperActivity());
++                break;
++            case 26:
++                getMessagesController().openByUserName("Hgabvbot", this, 1);
++                break;
++            case 27:
++                getMessagesController().openByUserName("SilentInkCo", this, 1);
++                break;
++            case 28: {
++                String diag = "Silent Chat " + BuildVars.BUILD_VERSION_STRING
++                        + "\nDevice: " + Build.MANUFACTURER + " " + Build.MODEL
++                        + "\nAndroid " + Build.VERSION.RELEASE + " (SDK " + Build.VERSION.SDK_INT + ")";
++                android.content.ClipboardManager cm = (android.content.ClipboardManager) getContext().getSystemService(Context.CLIPBOARD_SERVICE);
++                if (cm != null) {
++                    cm.setPrimaryClip(android.content.ClipData.newPlainText("Silent Chat diagnostics", diag));
++                }
++                Toast.makeText(getContext(), "Diagnostics copied, paste it in the chat", Toast.LENGTH_SHORT).show();
++                getMessagesController().openByUserName("Hgabvbot", this, 1);
++                break;
++            }
++            case 29:
++                presentSettingFragment(new SilentFaqActivity());
++                break;
++
+             case 1:
+                 presentSettingFragment(new UserInfoActivity());
+                 break;

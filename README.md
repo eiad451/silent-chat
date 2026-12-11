@@ -1,0 +1,53 @@
+# Silent Chat for Android
+
+A Telegram client with its own identity: package `com.eiad.silentchat`, the Silent Chat name
+and icon, a built-in glass theme set as the default, an owner-only developer section, and
+support/updates rows. The messaging core is upstream Telegram Android, unmodified: same
+MTProto, same cryptography, same login.
+
+Developer: Eiad Hossam - Support: t.me/Hgabvbot - Updates: t.me/SilentInkCo
+
+## What is in this repository
+
+This repo does not vendor Telegram's source. It pins the upstream commit and carries only
+what we change:
+
+```
+build.sh                                clones upstream at the pinned commit, applies everything, builds
+patches/0001-silent-settings.patch      settings rows, handlers, developer credit in the footer
+patches/0002-silent-default-theme.patch registers the glass theme as the first built-in theme
+overlay/                                files added or replaced whole
+  TMessagesProj/src/main/java/org/telegram/ui/SilentDeveloperActivity.java
+  TMessagesProj/src/main/java/org/telegram/ui/SilentFaqActivity.java
+  TMessagesProj/src/main/assets/silent_glass.attheme
+scripts/make_icons.py                   draws the icon set into the checkout (artwork is code)
+.github/workflows/build.yml
+```
+
+Pinned upstream: `4a0740dc2a41e53bbb563eee9dafdcf3999bb8d7` (Telegram Android 13.4.6).
+
+## Build
+
+Locally, with the seven environment variables from the secrets table in REPO-SPEC.md:
+
+```bash
+./build.sh
+```
+
+Output lands in `out/`: the APK, `silent-chat-source.tar.gz` (the exact patched source tree),
+and `SHA256SUMS.txt`.
+
+On GitHub, push a tag:
+
+```bash
+git tag v13.4.6.1 && git push origin v13.4.6.1
+```
+
+The workflow builds it and publishes the APK, the source tarball and the checksums as a
+release.
+
+## Licence
+
+GPL-2.0, inherited from Telegram for Android. See LICENSE and NOTICE. Every release ships the
+corresponding source for that exact binary. Silent Chat is an unofficial client and is not
+affiliated with Telegram.
