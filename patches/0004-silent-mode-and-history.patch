@@ -1,0 +1,32 @@
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java
+@@ -7440,6 +7440,9 @@
+         if ((messages == null || messages.isEmpty()) && taskId == 0) {
+             return;
+         }
++        if (!cacheOnly) {
++            org.telegram.messenger.SilentFeatures.logDeleted(currentAccount, dialogId, messages);
++        }
+         ArrayList<Integer> toSend = null;
+         long channelId;
+         if (taskId == 0) {
+@@ -9519,6 +9522,9 @@
+     }
+ 
+     public boolean sendTyping(long dialogId, long threadMsgId, int action, String emojicon, int classGuid) {
++        if (org.telegram.messenger.SilentFeatures.silentMode()) {
++            return false;
++        }
+         if (action < 0 || action >= sendingTypings.length || dialogId == 0) {
+             return false;
+         }
+@@ -12725,6 +12731,9 @@
+     }
+ 
+     private void completeReadTask(ReadTask task) {
++        if (org.telegram.messenger.SilentFeatures.silentMode()) {
++            return;
++        }
+         if (task.replyId != 0 && task.monoForumPeerId == 0) {
+             TLRPC.TL_messages_readDiscussion req = new TLRPC.TL_messages_readDiscussion();
+             req.msg_id = (int) task.replyId;

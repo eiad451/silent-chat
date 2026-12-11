@@ -1,0 +1,30 @@
+--- a/TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java
++++ b/TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java
+@@ -743,7 +743,12 @@
+     public float getDownloadingUpdateProgress() {
+         return 0.0f;
+     }
+-    public void checkUpdate(boolean force, Runnable whenDone) {}
++    public void checkUpdate(boolean force, Runnable whenDone) {
++        org.telegram.messenger.SilentFeatures.checkForUpdates(force);
++        if (whenDone != null) {
++            whenDone.run();
++        }
++    }
+     public BetaUpdate getUpdate() {
+         return null;
+     }
+--- a/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
+@@ -462,6 +462,11 @@
+         versionView.setGravity(Gravity.CENTER);
+         ThemeBind.selectorBackground(versionView, Theme.createSelectorDrawable(getThemedColor(Theme.key_listSelector), Theme.RIPPLE_MASK_ALL), null, ThemeBind.of(Theme.key_listSelector), getResourceProvider());
+         versionView.setOnClickListener(v -> {
++            org.telegram.messenger.SilentFeatures.checkForUpdates(true);
++            String silentTag = org.telegram.messenger.SilentFeatures.availableUpdateTag();
++            if (silentTag != null) {
++                Toast.makeText(getParentActivity(), "Silent Chat update available: " + silentTag, Toast.LENGTH_LONG).show();
++            }
+             versionViewPressCount++;
+             if (versionViewPressCount < 2 && !BuildVars.DEBUG_PRIVATE_VERSION) {
+                 try {
