@@ -47,8 +47,20 @@ jobs:
         run: |
           set -e
           gh repo view "${{ inputs.source_repo }}" >/dev/null 2>&1 \
-            || gh repo create "${{ inputs.source_repo }}" --public \
+            || gh repo create "${{ inputs.source_repo }}" --public --add-readme \
                  --description "Complete corresponding source for Silent Chat builds (GPL-2.0)"
+          # a brand-new repo has no commits and the releases API answers 422 "Repository is empty"
+          if ! gh api "repos/${{ inputs.source_repo }}/contents/README.md" >/dev/null 2>&1; then
+            printf '%s\n' \
+              '# Silent Chat - complete corresponding source' \
+              '' \
+              'GPL-2.0 source for the Silent Chat Android builds.' \
+              'The source archive is on the Releases page of this repository.' \
+              '' \
+              'Binary and build scripts: https://github.com/eiad451/silent-chat' > README.md
+            gh api --method PUT "repos/${{ inputs.source_repo }}/contents/README.md" \
+              -f message="Initial commit" -f content="$(base64 -w0 README.md)" >/dev/null
+          fi
           if gh release view "${{ inputs.source_tag }}" --repo "${{ inputs.source_repo }}" >/dev/null 2>&1; then
             echo "release exists, uploading assets into it"
           else
@@ -67,14 +79,6 @@ jobs:
           for a in silent-chat-source-13.4.6.tar.xz SOURCE.txt SHA256SUMS.txt; do
             gh release delete-asset "${{ inputs.release_tag }}" "$a" --repo "${{ github.repository }}" -y || echo "already gone: $a"
           done
-          {
-            cat .github/release-notes.md
-            echo
-            echo "## Assets"
-            echo
-            echo '```'
-            echo "07e52d5bae71ec62dd81eebb2028979dff53c921b73960232622a96557d8d196  Silent-Chat-13.4.6.apk"
-            echo '```'
-          } > notes.md
-          gh release edit "${{ inputs.release_tag }}" --repo "${{ github.repository }}" --notes-file notes.md
+          gh release edit "${{ inputs.release_tag }}" --repo "${{ github.repository }}" \
+            --notes-file .github/release-notes.md
           gh release view "${{ inputs.release_tag }}" --repo "${{ github.repository }}" --json url,assets --jq '{url: .url, assets: [.assets[].name]}'
