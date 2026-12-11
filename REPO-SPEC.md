@@ -26,7 +26,9 @@ Unzip `silent-chat-repo.zip` at the repo root and commit. Keep build.sh executab
 (`git update-index --chmod=+x build.sh` if it loses the bit).
 
 Never commit: `release.keystore`, `google-services.json`, `build-src/`, `out/`. The workflow
-writes the first two from secrets at build time.
+writes the first two from secrets at build time. build.sh writes google-services.json to the repo
+root and copies it over `TMessagesProj_App/google-services.json`, because upstream ships its own
+file there and the google-services plugin prefers the module-level copy.
 
 ## Secrets (Settings, Secrets and variables, Actions, New repository secret)
 | Name | Value | Where it comes from |

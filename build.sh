@@ -39,6 +39,10 @@ sed -i "s|014b35b6184100b085b0d0572f9b5103|$TG_API_HASH|" \
   TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java
 
 printf '%s' "$GOOGLE_SERVICES_JSON_B64" | base64 -d > google-services.json
+# Upstream ships TMessagesProj_App/google-services.json (Telegram's own Firebase project,
+# package org.telegram.messenger). The google-services plugin prefers the module-level file,
+# so replace it too or the build fails with 'No matching client found'.
+cp google-services.json TMessagesProj_App/google-services.json
 printf '%s' "$RELEASE_KEYSTORE_B64" | base64 -d > TMessagesProj/config/release.keystore
 
 {
