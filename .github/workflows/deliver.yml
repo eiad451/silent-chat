@@ -1,0 +1,55 @@
+name: deliver-apk
+
+# Copies the APK from a finished build run into the private builds repository
+# (eiad451/silent-chat-builds) so it can be fetched privately. No release, no public link.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Build run id to take the APK from'
+        required: true
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  deliver:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Download the artifact from the build run
+        uses: actions/download-artifact@v4
+        with:
+          name: silent-chat
+          path: artifact
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Show what came out
+        run: |
+          ls -la artifact
+          sha256sum artifact/*.apk
+          file artifact/*.apk
+
+      - name: Push the APK to the private builds repository
+        env:
+          BUILD_REPO_KEY: ${{ secrets.BUILD_REPO_KEY }}
+        run: |
+          set -e
+          mkdir -p ~/.ssh
+          printf '%s\n' "$BUILD_REPO_KEY" > ~/.ssh/buildkey
+          chmod 600 ~/.ssh/buildkey
+          ssh-keyscan -t ed25519 github.com >> ~/.ssh/known_hosts 2>/dev/null
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/buildkey -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
+          git clone --depth 1 git@github.com:eiad451/silent-chat-builds.git builds
+          cd builds
+          git config user.email "silent.ink.hq@gmail.com"
+          git config user.name "Silent Chat build"
+          mkdir -p run-${{ inputs.run_id }}
+          cp ../artifact/*.apk run-${{ inputs.run_id }}/silent-chat.apk
+          (cd run-${{ inputs.run_id }} && sha256sum silent-chat.apk > SHA256SUMS.txt)
+          printf 'commit: ${{ github.sha }}\nrun: ${{ inputs.run_id }}\nbuilt: %s\n' "$(date -u +%FT%TZ)" > run-${{ inputs.run_id }}/BUILD.txt
+          git add -A
+          git commit -m "APK from run ${{ inputs.run_id }} (commit ${{ github.sha }})"
+          git push origin HEAD:main
