@@ -49,7 +49,7 @@ jobs:
           mkdir -p run-${{ inputs.run_id }}
           cp ../artifact/*.apk run-${{ inputs.run_id }}/silent-chat.apk
           (cd run-${{ inputs.run_id }} && sha256sum silent-chat.apk > SHA256SUMS.txt)
-          printf 'commit: ${{ github.sha }}\nrun: ${{ inputs.run_id }}\nbuilt: %s\n' "$(date -u +%FT%TZ)" > run-${{ inputs.run_id }}/BUILD.txt
+          printf 'build-run: ${{ inputs.run_id }}\ndelivered: %s\nnote: the build commit is the head of main at the time of run ${{ inputs.run_id }}; see the run page\n' "$(date -u +%FT%TZ)" > run-${{ inputs.run_id }}/BUILD.txt
           git add -A
           git commit -m "APK from run ${{ inputs.run_id }} (commit ${{ github.sha }})"
           git push origin HEAD:main
