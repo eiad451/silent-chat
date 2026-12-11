@@ -33,6 +33,15 @@ python3 "$ROOT"/scripts/make_icons.py .
 sed -i "s|^APP_PACKAGE=.*|APP_PACKAGE=$APP_PACKAGE_NAME|" gradle.properties
 sed -i 's|<string name="AppName">Telegram</string>|<string name="AppName">Silent Chat</string>|' \
   TMessagesProj/src/main/res/values/strings.xml
+
+# Version comes from version.env so the binary and the published source always agree.
+if [ -f "$ROOT/version.env" ]; then
+  # shellcheck disable=SC1091
+  . "$ROOT/version.env"
+  sed -i "s|^APP_VERSION_NAME=.*|APP_VERSION_NAME=$APP_VERSION_NAME|" gradle.properties
+  sed -i "s|^APP_VERSION_CODE=.*|APP_VERSION_CODE=$APP_VERSION_CODE|" gradle.properties
+  echo "building $APP_VERSION_NAME (APP_VERSION_CODE=$APP_VERSION_CODE)"
+fi
 sed -i "s|public static int APP_ID = 4;|public static int APP_ID = $TG_API_ID;|" \
   TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java
 sed -i "s|014b35b6184100b085b0d0572f9b5103|$TG_API_HASH|" \

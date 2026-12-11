@@ -1,31 +1,48 @@
 name: publish-release
 
-# The one command that publishes. It takes the APK that was already built and verified,
-# assembles the complete corresponding source for it, checks both, and only then creates
-# the tag and the release. Any failure before the last step publishes nothing.
+# Publishes one version. It takes the APK that was already built and verified, assembles the
+# complete corresponding source for it, puts that source in its own public repository, and only
+# then creates the tag and the release. The release itself carries the APK and nothing else.
+# Any failure before the release step publishes nothing.
 on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'tag to create, e.g. v13.4.6-silent.1'
+        description: 'tag to create, e.g. v13.4.7-silent.1'
         required: true
-        default: 'v13.4.6-silent.1'
+        default: 'v13.4.7-silent.1'
+      version:
+        description: 'version name, e.g. 13.4.7'
+        required: true
+        default: '13.4.7'
+      source_tag:
+        description: 'tag for the source release'
+        required: true
+        default: 'v13.4.7-source'
+      source_repo:
+        description: 'public repo that holds the source'
+        required: true
+        default: 'eiad451/silent-chat-source'
       build_commit:
         description: 'commit the APK was built from (tag target)'
         required: true
-        default: '6409784b523c3c4d0c1a65ca68ea36197c4e704b'
+        default: ''
       apk_run:
         description: 'build run id that produced the APK'
         required: true
-        default: '48758246519'
+        default: ''
+      apk_sha256:
+        description: 'sha256 of the APK, so the wrong binary cannot be published'
+        required: true
+        default: ''
       pin:
         description: 'upstream commit the APK was built from'
         required: true
         default: '4a0740dc2a41e53bbb563eee9dafdcf3999bb8d7'
       dry_run:
-        description: 'true = verify everything, do not create the tag or the release'
+        description: 'true = verify everything, publish nothing'
         required: true
-        default: 'false'
+        default: 'true'
 
 permissions:
   contents: write
@@ -33,7 +50,7 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
 
@@ -55,8 +72,9 @@ jobs:
           export GIT_SSH_COMMAND="ssh -i ~/.ssh/buildkey -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
           git clone --depth 1 git@github.com:eiad451/silent-chat-builds.git builds
           mkdir -p out
-          cp "builds/run-${{ inputs.apk_run }}/silent-chat.apk" out/Silent-Chat-13.4.6.apk
-          echo "07e52d5bae71ec62dd81eebb2028979dff53c921b73960232622a96557d8d196  out/Silent-Chat-13.4.6.apk" | sha256sum -c -
+          cp "builds/run-${{ inputs.apk_run }}/silent-chat.apk" "out/Silent-Chat-${{ inputs.version }}.apk"
+          echo "${{ inputs.apk_sha256 }}  out/Silent-Chat-${{ inputs.version }}.apk" | sha256sum -c -
+          stat -c '%s bytes' "out/Silent-Chat-${{ inputs.version }}.apk"
 
       - name: Assemble the complete corresponding source
         run: |
@@ -78,12 +96,16 @@ jobs:
           sed -i 's|^APP_PACKAGE=.*|APP_PACKAGE=com.eiad.silentchat|' "$SRC/gradle.properties"
           sed -i 's|<string name="AppName">Telegram</string>|<string name="AppName">Silent Chat</string>|' \
             "$SRC/TMessagesProj/src/main/res/values/strings.xml"
+          . ./version.env
+          sed -i "s|^APP_VERSION_NAME=.*|APP_VERSION_NAME=$APP_VERSION_NAME|" "$SRC/gradle.properties"
+          sed -i "s|^APP_VERSION_CODE=.*|APP_VERSION_CODE=$APP_VERSION_CODE|" "$SRC/gradle.properties"
+          grep -nE '^APP_(VERSION|PACKAGE)' "$SRC/gradle.properties"
 
       - name: Check the source carries our changes and none of our secrets
         run: |
           set -e
           SRC=build-src
-          grep -q 'APP_VERSION_NAME=13.4.6' "$SRC/gradle.properties"
+          grep -q "APP_VERSION_NAME=${{ inputs.version }}" "$SRC/gradle.properties"
           grep -q '^APP_PACKAGE=com.eiad.silentchat' "$SRC/gradle.properties"
           grep -q '<string name="AppName">Silent Chat</string>' "$SRC/TMessagesProj/src/main/res/values/strings.xml"
           grep -q 'silentGlass' "$SRC/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/Theme.java"
@@ -102,39 +124,91 @@ jobs:
       - name: Pack the source
         run: |
           set -e
-          NAME=silent-chat-source-13.4.6.tar.xz
+          NAME="silent-chat-source-${{ inputs.version }}.tar.xz"
           tar -C build-src -cf - --exclude=./.git --exclude=./build --exclude=./.gradle --exclude='*/build' . \
             | xz -T0 -6 -c > "out/$NAME"
           ls -l "out/$NAME"
           SIZE=$(stat -c%s "out/$NAME"); echo "bytes=$SIZE"
           test "$SIZE" -lt 2000000000
           {
-            echo "Silent Chat 13.4.6 - complete corresponding source for the APK in this release"
+            echo "Silent Chat ${{ inputs.version }} - complete corresponding source for the APK in this release"
             echo "upstream: https://github.com/TelegramMessenger/Telegram-Android at ${{ inputs.pin }} (GPL-2.0)"
             echo "our changes: patches/ and overlay/ from https://github.com/eiad451/silent-chat at ${{ inputs.build_commit }}"
             echo "rebuild: clone upstream at the pin, apply patches/, copy overlay/, run scripts/make_icons.py,"
-            echo "         set APP_PACKAGE=com.eiad.silentchat, then run build.sh from that repository with the"
-            echo "         build secrets in the environment (api_id, api_hash, Firebase config, signing keystore)."
+            echo "         set APP_PACKAGE=com.eiad.silentchat and the version from version.env, then run build.sh"
+            echo "         from that repository with the build secrets in the environment"
+            echo "         (api_id, api_hash, Firebase config, signing keystore)."
             echo "this archive contains no signing keystore of ours, no Firebase config of ours and no api_hash."
             echo "generated: $(date -u +%FT%TZ)"
           } > out/SOURCE.txt
+          ( cd out && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt )
 
-      - name: Checksums and notes
+      - name: Publish the source in its own public repository
+        if: inputs.dry_run != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PAT }}
         run: |
           set -e
-          ( cd out && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt )
-          cp .github/release-notes.md notes.md
-          {
-            echo
-            echo "## Assets"
-            echo
-            echo '```'
-            cat out/SHA256SUMS.txt
-            echo '```'
-            echo
-            echo "Built from commit ${{ inputs.build_commit }} (build run ${{ inputs.apk_run }})."
-            echo "silent-chat-source-13.4.6.tar.xz is the complete corresponding source for this binary."
-          } >> notes.md
+          gh repo view "${{ inputs.source_repo }}" >/dev/null 2>&1 \
+            || gh repo create "${{ inputs.source_repo }}" --public --add-readme \
+                 --description "Complete corresponding source for Silent Chat builds (GPL-2.0)"
+          # a repo with no commits answers 422 "Repository is empty" to the releases API
+          if ! gh api "repos/${{ inputs.source_repo }}/contents/README.md" >/dev/null 2>&1; then
+            printf '%s\n' \
+              '# Silent Chat - complete corresponding source' \
+              '' \
+              'GPL-2.0 source for the Silent Chat Android builds.' \
+              'The source archives are on the Releases page of this repository.' \
+              '' \
+              'Binary and build scripts: https://github.com/eiad451/silent-chat' > README.md
+            gh api --method PUT "repos/${{ inputs.source_repo }}/contents/README.md" \
+              -f message="Initial commit" -f content="$(base64 -w0 README.md)" >/dev/null
+          fi
+          if gh release view "${{ inputs.source_tag }}" --repo "${{ inputs.source_repo }}" >/dev/null 2>&1; then
+            echo "source release exists, uploading into it"
+          else
+            printf '%s\n' \
+              "# Silent Chat ${{ inputs.version }} - complete corresponding source" \
+              '' \
+              "GPL-2.0 source for the Silent Chat ${{ inputs.version }} binary published at" \
+              "https://github.com/${{ github.repository }}/releases/tag/${{ inputs.tag }}" \
+              '' \
+              "- \`silent-chat-source-${{ inputs.version }}.tar.xz\` is the complete corresponding source for that" \
+              '  exact binary: Telegram for Android at upstream commit '"${{ inputs.pin }}"',' \
+              '  with our patches and overlay applied, the package renamed to com.eiad.silentchat and the' \
+              '  version set to '"${{ inputs.version }}"'.' \
+              '- It contains no signing keystore, no Firebase configuration and no API hash. The build reads' \
+              "  those from the environment; see build.sh in https://github.com/${{ github.repository }} ." \
+              '- `SOURCE.txt` says where it came from and how to rebuild it.' \
+              '' \
+              'Upstream copyright: Telegram for Android, Copyright (C) 2013-2026 Nikolai Kudryavtsev and' \
+              'Telegram contributors, GPL-2.0. Changes for Silent Chat: Copyright (C) 2026 Eiad Hossam.' > source-notes.md
+            gh release create "${{ inputs.source_tag }}" --repo "${{ inputs.source_repo }}" \
+              --title "Silent Chat ${{ inputs.version }} - complete corresponding source" \
+              --notes-file source-notes.md
+          fi
+          gh release upload "${{ inputs.source_tag }}" "out/silent-chat-source-${{ inputs.version }}.tar.xz" out/SOURCE.txt \
+            --repo "${{ inputs.source_repo }}" --clobber
+          gh release view "${{ inputs.source_tag }}" --repo "${{ inputs.source_repo }}" --json url,assets --jq '{url: .url, assets: [.assets[].name]}'
+
+      - name: Notes for the release page
+        run: |
+          set -e
+          APK="out/Silent-Chat-${{ inputs.version }}.apk"
+          BYTES=$(stat -c%s "$APK")
+          HUMAN=$(awk -v b="$BYTES" 'BEGIN{printf "%.1f MiB", b/1048576}')
+          SHA=$(sha256sum "$APK" | cut -d' ' -f1)
+          python3 - "$BYTES" "$HUMAN" "$SHA" "${{ inputs.version }}" <<'PY' > notes.md
+          import sys
+          byt, human, sha, ver = sys.argv[1:5]
+          text = open('.github/release-notes.md').read()
+          for k, v in (('@APK_BYTES@', byt), ('@APK_SIZE@', human), ('@APK_SHA256@', sha), ('@VERSION@', ver)):
+              text = text.replace(k, v)
+          assert '@' not in text.replace('@SilentInkCo', ''), 'unfilled placeholder in the notes'
+          sys.stdout.write(text)
+          PY
+          echo '--- notes that will be published ---'
+          cat notes.md
 
       - name: Create the tag and the release
         if: inputs.dry_run != 'true'
@@ -143,8 +217,10 @@ jobs:
         run: |
           set -e
           gh release create "${{ inputs.tag }}" \
-            --title "Silent Chat 13.4.6" \
+            --title "Silent Chat ${{ inputs.version }}" \
             --notes-file notes.md \
             --target "${{ inputs.build_commit }}" \
-            out/*
-          gh release view "${{ inputs.tag }}" --json url,assets --jq '{url: .url, assets: [.assets[].name]}'
+            --latest \
+            "out/Silent-Chat-${{ inputs.version }}.apk"
+          gh release view "${{ inputs.tag }}" --json url,isLatest,assets \
+            --jq '{url: .url, isLatest: .isLatest, assets: [.assets[].name]}'

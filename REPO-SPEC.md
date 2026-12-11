@@ -51,9 +51,11 @@ Yes, with one condition, and the workflow already implements it.
   exist here: the pinned upstream commit is public, patches/ and overlay/ hold every change,
   and build.sh plus scripts/make_icons.py are the build machinery.
 - The condition: the upstream commit must stay reachable. Pinning a SHA protects against
-  upstream moving, not against upstream disappearing. So every release also attaches
-  `silent-chat-source.tar.gz`, a tarball of the exact patched tree that built that APK. Each
-  binary then travels with its own complete source, which needs no argument.
+  upstream moving, not against upstream disappearing. So every release has a matching source
+  release in `eiad451/silent-chat-source` holding `silent-chat-source-<version>.tar.xz`, a
+  tarball of the exact patched tree that built that APK, and the release notes name that
+  location in the licence line. Each binary then travels with its own complete source, which
+  needs no argument. The tarball is deliberately not an asset on the download page.
 - Submodules (ffmpeg, BoringSSL, WebRTC and the rest) are inside that tarball, so their
   licences travel with it.
 - Two things are deliberately not in the source: the signing keystore and google-services.json.

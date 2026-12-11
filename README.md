@@ -46,20 +46,24 @@ Locally, with the seven environment variables from the secrets table in REPO-SPE
 ./build.sh
 ```
 
-Output lands in `out/`: the APK, `silent-chat-source.tar.gz` (the exact patched source tree),
-and `SHA256SUMS.txt`.
+The version this repository builds is in `version.env`; `build.sh` applies it to the
+upstream tree. Output lands in `out/`: the APK, `silent-chat-source.tar.gz` (the exact patched
+source tree), and `SHA256SUMS.txt`.
 
-On GitHub, push a tag:
+On GitHub a release takes three dispatches, in this order:
 
-```bash
-git tag v13.4.6.1 && git push origin v13.4.6.1
-```
+1. `build-silent-chat` builds the APK from the current `main` and uploads it as an artifact.
+2. `deliver-apk` copies that APK into the private `eiad451/silent-chat-builds` repository.
+3. `publish-release` takes the APK, checks its sha256, assembles the complete corresponding
+   source for it, publishes that source in `eiad451/silent-chat-source`, and then creates the
+   release with the APK as its only asset.
 
-The workflow builds it and publishes the APK, the source tarball and the checksums as a
-release.
+The release page carries the APK and nothing else; the source for that exact binary lives at
+https://github.com/eiad451/silent-chat-source and is named in the licence line of the notes.
 
 ## Licence
 
-GPL-2.0, inherited from Telegram for Android. See LICENSE and NOTICE. Every release ships the
-corresponding source for that exact binary. Silent Chat is an unofficial client and is not
+GPL-2.0, inherited from Telegram for Android. See LICENSE and NOTICE. The complete
+corresponding source for every published binary is at
+https://github.com/eiad451/silent-chat-source, named in the licence line of each release. Silent Chat is an unofficial client and is not
 affiliated with Telegram.
