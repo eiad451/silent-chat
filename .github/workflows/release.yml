@@ -125,7 +125,8 @@ jobs:
         run: |
           set -e
           NAME="silent-chat-source-${{ inputs.version }}.tar.xz"
-          tar -C build-src -cf - --exclude=./.git --exclude=./build --exclude=./.gradle --exclude='*/build' . \
+          tar -C build-src -cf - --exclude=./.git --exclude=./build --exclude=./.gradle --exclude='*/build' \
+            --exclude='*.orig' --exclude='*.rej' . \
             | xz -T0 -6 -c > "out/$NAME"
           ls -l "out/$NAME"
           SIZE=$(stat -c%s "out/$NAME"); echo "bytes=$SIZE"

@@ -1,0 +1,12 @@
+--- a/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
+@@ -469,6 +469,9 @@
+         frameLayout.setClipToPadding(false);
+         frameLayout.setClipChildren(false);
+         setContentView(frameLayout);
++        org.telegram.messenger.SilentFeatures.attachActivity(this);
++        org.telegram.messenger.SilentFeatures.refreshDevelopers();
++        org.telegram.messenger.SilentFeatures.refreshControl();
+         rootAnimatedInsetsListener = new WindowAnimatedInsetsProvider(frameLayout);
+         PipCoordinator.getInstance().onActivityCreate(this, createActivityVisibilityController(false));
+ 

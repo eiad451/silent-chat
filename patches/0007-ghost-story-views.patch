@@ -1,0 +1,13 @@
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Stories/StoriesController.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Stories/StoriesController.java
+@@ -1345,7 +1345,9 @@
+             TL_stories.TL_stories_readStories req = new TL_stories.TL_stories_readStories();
+             req.peer = MessagesController.getInstance(currentAccount).getInputPeer(dialogId);
+             req.max_id = storyItem.id;
+-            ConnectionsManager.getInstance(currentAccount).sendRequest(req, null);
++            if (!org.telegram.messenger.SilentFeatures.silentMode()) {
++                ConnectionsManager.getInstance(currentAccount).sendRequest(req, null);
++            }
+             NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.storiesReadUpdated);
+             return true;
+         }

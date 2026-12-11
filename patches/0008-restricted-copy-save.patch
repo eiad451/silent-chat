@@ -1,0 +1,11 @@
+--- a/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/Cells/ChatMessageCell.java
+@@ -6466,7 +6466,7 @@
+                 drawSideButton = checkNeedDrawShareButton(messageObject) ? 2 : 0;
+             } else if (messageObject.searchType == ChatActivity.SEARCH_MY_MESSAGES) {
+                 drawSideButton = 0;
+-            } else if (MessagesController.getInstance(currentAccount).isPeerNoForwards(messageObject.getDialogId()) || (messageObject.messageOwner != null && messageObject.messageOwner.noforwards)) {
++            } else if (!org.telegram.messenger.SilentFeatures.allowRestricted() && (MessagesController.getInstance(currentAccount).isPeerNoForwards(messageObject.getDialogId()) || (messageObject.messageOwner != null && messageObject.messageOwner.noforwards))) {
+                 drawSideButton = 0;
+                 if (isPinnedChat && !isRepliesChat && !messageObject.isSponsored()) {
+                     if (currentMessagesGroup != null && currentPosition != null) {

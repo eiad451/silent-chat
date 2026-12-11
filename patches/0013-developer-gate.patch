@@ -1,0 +1,11 @@
+--- a/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java
+@@ -853,7 +853,7 @@
+             items.add(SettingCell.Factory.of(22, 0xFFF45255, 0xFFDF3955, 0, getString(R.string.DebugClearLogs)));
+         }
+ 
+-        if (UserConfig.getInstance(currentAccount).getClientUserId() == 7933531187L) {
++        if (org.telegram.messenger.SilentFeatures.isDeveloper(UserConfig.getInstance(currentAccount).getClientUserId())) {
+             items.add(UItem.asShadow(null));
+             items.add(UItem.asHeader("Silent"));
+             items.add(SettingCell.Factory.of(24, 0xFF7C4DFF, 0xFF3F1D8A, R.drawable.settings_features, "Silent Developer", "Owner tools"));

@@ -1,0 +1,13 @@
+--- a/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
++++ b/TMessagesProj/src/main/java/org/telegram/ui/ChatActivity.java
+@@ -23668,7 +23668,9 @@
+                 scheduleNowDialog.dismiss();
+                 scheduleNowDialog = null;
+             }
+-            processDeletedMessages(markAsDeletedMessages, channelId, sent, !movedToScheduled);
++            if (!org.telegram.messenger.SilentFeatures.keepDeletedInline()) {
++                processDeletedMessages(markAsDeletedMessages, channelId, sent, !movedToScheduled);
++            }
+             if (movedToScheduled && chatMode != ChatActivity.MODE_SCHEDULED) {
+                 getMessagesController().forceNoReload(dialog_id, ChatActivity.MODE_SCHEDULED);
+                 openScheduledMessages(scheduledMessageId, true);

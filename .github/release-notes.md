@@ -12,4 +12,6 @@ What this is not: it is not an official Telegram app, and it is not affiliated w
 
 Problems, questions, bug reports: https://github.com/eiad451/silent-chat/issues
 
+Official channel: https://t.me/SilentChatOfficial
+
 Copyright © 2026 Eiad Hossam for the branding, the additions in this build and this distribution. Built on Telegram for Android, Copyright (C) 2013-2026 Nikolai Kudryavtsev and Telegram contributors, licensed under GPL-2.0. The patches, overlay and build scripts that produce this binary are in this repository, and the complete corresponding source for this exact binary is published under GPL-2.0 at https://github.com/eiad451/silent-chat-source . That source archive contains no signing key, no Firebase configuration and no API hash.
