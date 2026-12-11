@@ -32,7 +32,10 @@ jobs:
         run: |
           yes | sdkmanager --licenses > /dev/null || true
           sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
-          python3 -m pip install --quiet pillow
+          python3 -m pip install --quiet pillow \
+            || python3 -m pip install --quiet --break-system-packages pillow \
+            || (sudo apt-get update -qq && sudo apt-get install -y -qq python3-pil)
+          python3 -c "import PIL; print('Pillow', PIL.__version__)"
 
       - uses: gradle/actions/setup-gradle@v4
 
