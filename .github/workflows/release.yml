@@ -39,6 +39,10 @@ on:
         description: 'upstream commit the APK was built from'
         required: true
         default: '4a0740dc2a41e53bbb563eee9dafdcf3999bb8d7'
+      previous_tag:
+        description: 'release to delete after the new one is up (empty = keep it)'
+        required: false
+        default: ''
       dry_run:
         description: 'true = verify everything, publish nothing'
         required: true
@@ -225,3 +229,14 @@ jobs:
             "out/Silent-Chat-${{ inputs.version }}.apk"
           gh release view "${{ inputs.tag }}" --json url,isLatest,assets \
             --jq '{url: .url, isLatest: .isLatest, assets: [.assets[].name]}'
+
+      - name: Remove the previous release and its tag
+        if: inputs.dry_run != 'true' && inputs.previous_tag != ''
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PAT }}
+        run: |
+          set -e
+          gh release delete "${{ inputs.previous_tag }}" --repo "${{ github.repository }}" --yes --cleanup-tag \
+            || echo "previous release was already gone"
+          echo '--- releases now on the repo ---'
+          gh release list --repo "${{ github.repository }}" --limit 10
