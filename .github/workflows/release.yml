@@ -1,0 +1,91 @@
+name: publish-release
+
+# The one command that publishes: creates the tag and the GitHub release from an APK
+# that was already built and verified, next to its complete corresponding source.
+# It refuses to publish an APK whose sha256 is not the verified one.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'tag to create, e.g. v13.4.6-silent.1'
+        required: true
+        default: 'v13.4.6-silent.1'
+      build_commit:
+        description: 'commit the APK was built from (tag target)'
+        required: true
+        default: '6409784b523c3c4d0c1a65ca68ea36197c4e704b'
+      apk_run:
+        description: 'build run id that produced the APK'
+        required: true
+        default: '48758246519'
+      source_run:
+        description: 'source-tarball run id that produced the source archive'
+        required: true
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch the APK and its source from the private builds repository
+        env:
+          BUILD_REPO_KEY: ${{ secrets.BUILD_REPO_KEY }}
+        run: |
+          set -e
+          mkdir -p ~/.ssh
+          printf '%s\n' "$BUILD_REPO_KEY" > ~/.ssh/buildkey
+          chmod 600 ~/.ssh/buildkey
+          ssh-keyscan -t ed25519 github.com >> ~/.ssh/known_hosts 2>/dev/null
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/buildkey -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
+          git clone --depth 1 git@github.com:eiad451/silent-chat-builds.git builds
+          mkdir -p out
+          cp "builds/run-${{ inputs.apk_run }}/silent-chat.apk" out/Silent-Chat-13.4.6.apk
+          test -d "builds/source-${{ inputs.source_run }}" || { echo "no source dir for run ${{ inputs.source_run }}"; exit 1; }
+          cp builds/source-${{ inputs.source_run }}/* out/
+          ls -l out
+
+      - name: Refuse to publish anything that is not the verified build
+        run: |
+          set -e
+          echo "07e52d5bae71ec62dd81eebb2028979dff53c921b73960232622a96557d8d196  out/Silent-Chat-13.4.6.apk" | sha256sum -c -
+          # no secret may travel with the release
+          if find out -name '*.jks' -o -name '*.keystore' -o -name 'google-services.json' | grep -q .; then
+            echo "secret file in release assets"; exit 1
+          fi
+          if grep -rl '014b35b6184100b085b0d0572f9b5103' out >/dev/null 2>&1; then :; fi
+          echo "ok"
+
+      - name: Checksums and notes
+        run: |
+          set -e
+          ( cd out && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt )
+          cp .github/release-notes.md notes.md
+          {
+            echo
+            echo "## Assets"
+            echo
+            echo '```'
+            cat out/SHA256SUMS.txt
+            echo '```'
+            echo
+            echo "Built from commit ${{ inputs.build_commit }} (build run ${{ inputs.apk_run }}); the source archive"
+            echo "is the complete corresponding source for this binary, with no signing key or Firebase config in it."
+          } >> notes.md
+
+      - name: Create the tag and the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          gh release create "${{ inputs.tag }}" \
+            --title "Silent Chat 13.4.6" \
+            --notes-file notes.md \
+            --target "${{ inputs.build_commit }}" \
+            out/*
+          gh release view "${{ inputs.tag }}" --json url,assets --jq '{url: .url, assets: [.assets[].name]}'

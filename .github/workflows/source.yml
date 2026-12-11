@@ -1,0 +1,135 @@
+name: source-tarball
+
+# Builds the complete corresponding source for a published binary, with no secrets
+# in it, and stores it in the private builds repository. Nothing here is public.
+on:
+  workflow_dispatch:
+    inputs:
+      pin:
+        description: 'upstream commit the binary was built from'
+        required: true
+        default: '4a0740dc2a41e53bbb563eee9dafdcf3999bb8d7'
+
+permissions:
+  contents: read
+
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pillow for the icon generator
+        run: |
+          python3 -m pip install --quiet pillow \
+            || python3 -m pip install --quiet --break-system-packages pillow \
+            || (sudo apt-get update -qq && sudo apt-get install -y -qq python3-pil)
+
+      - name: Assemble the exact source tree
+        run: |
+          set -e
+          SRC=build-src
+          rm -rf "$SRC"
+          git init -q "$SRC"
+          cd "$SRC"
+          git remote add origin https://github.com/TelegramMessenger/Telegram-Android.git
+          git fetch -q --depth 1 origin "${{ inputs.pin }}"
+          git checkout -q FETCH_HEAD
+          git submodule update -q --init --recursive --depth 1
+          cd ..
+          for p in patches/*.patch; do
+            echo "applying $(basename "$p")"
+            patch -d "$SRC" -p1 --forward --batch < "$p"
+          done
+          cp -R overlay/. "$SRC"/
+          python3 scripts/make_icons.py "$SRC"
+          # the two non-secret rebrand edits build.sh also makes
+          sed -i 's|^APP_PACKAGE=.*|APP_PACKAGE=com.eiad.silentchat|' "$SRC/gradle.properties"
+          sed -i 's|<string name="AppName">Telegram</string>|<string name="AppName">Silent Chat</string>|' \
+            "$SRC/TMessagesProj/src/main/res/values/strings.xml"
+          # no secret ever enters this tree
+          if grep -q '014b35b6184100b085b0d0572f9b5103' "$SRC/TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java"; then
+            echo "BuildVars still carries the upstream placeholder hash, as it should"
+          else
+            echo "unexpected BuildVars state"; exit 1
+          fi
+
+      - name: Check the tree really carries our changes
+        run: |
+          set -e
+          SRC=build-src
+          echo "-- version:"; grep -E 'APP_VERSION_(NAME|CODE)' "$SRC/gradle.properties"
+          echo "-- package:"; grep -E '^APP_PACKAGE' "$SRC/gradle.properties"
+          echo "-- app name:"; grep -m1 '<string name="AppName">' "$SRC/TMessagesProj/src/main/res/values/strings.xml"
+          echo "-- theme registration hits:"; grep -c 'silentGlass' "$SRC/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/Theme.java"
+          echo "-- settings rows hits:"; grep -c 'Report a problem\|Help and FAQ\|Silent Developer' "$SRC/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java"
+          echo "-- our activities:"; ls -l "$SRC/TMessagesProj/src/main/java/org/telegram/ui/SilentDeveloperActivity.java" "$SRC/TMessagesProj/src/main/java/org/telegram/ui/SilentFaqActivity.java"
+          echo "-- theme asset:"; ls -l "$SRC/TMessagesProj/src/main/assets/silent_glass.attheme"
+          echo "-- secrets that must be absent:"
+          if find "$SRC" \( -name '*.jks' -o -name '*.keystore' -o -name 'google-services.json' \) | grep -q .; then
+            echo "SECRET FILE FOUND"; find "$SRC" \( -name '*.jks' -o -name '*.keystore' -o -name 'google-services.json' \); exit 1
+          fi
+          echo "none"
+
+      - name: Pack
+        run: |
+          set -e
+          NAME=silent-chat-source-13.4.6.tar.xz
+          tar -C build-src -cf - --exclude=./.git --exclude=./build --exclude=./.gradle --exclude='*/build' . \
+            | xz -T0 -6 -c > "$NAME"
+          ls -l "$NAME"
+          sha256sum "$NAME" | tee SHA256SUMS.txt
+          SIZE=$(stat -c%s "$NAME"); echo "bytes=$SIZE"
+          echo "SIZE=$SIZE" >> "$GITHUB_ENV"
+          echo "NAME=$NAME" >> "$GITHUB_ENV"
+
+      - name: Keep every asset under GitHub's 2 GiB per-file limit
+        run: |
+          set -e
+          mkdir -p assets
+          if [ "$SIZE" -lt 2000000000 ]; then
+            mv "$NAME" assets/
+          else
+            echo "over the limit, splitting"
+            split -b 1900000000 -d -a 1 "$NAME" assets/"$NAME".part
+            rm "$NAME"
+            ( cd assets && sha256sum * > SHA256SUMS.txt )
+            printf 'This source archive is split because GitHub limits one release file to 2 GiB.\nJoin it in order:\n  cat %s.part* > %s\nThen check it against SHA256SUMS.txt.\n' "$NAME" "$NAME" > assets/JOIN-THE-PARTS.txt
+          fi
+          ls -l assets
+
+      - name: Record what this is
+        run: |
+          mkdir -p assets
+          {
+            echo "Silent Chat 13.4.6 - complete corresponding source"
+            echo "upstream: https://github.com/TelegramMessenger/Telegram-Android at ${{ inputs.pin }} (GPL-2.0)"
+            echo "our changes: patches/ and overlay/ from https://github.com/eiad451/silent-chat at ${{ github.sha }}"
+            echo "rebuild: clone upstream at the pin, apply patches/, copy overlay/, run scripts/make_icons.py,"
+            echo "         set APP_PACKAGE=com.eiad.silentchat, then ./build.sh from that repository with the"
+            echo "         build secrets in the environment (api_id, api_hash, Firebase config, signing keystore)."
+            echo "this archive contains no signing keystore, no Firebase config and no api_hash."
+            echo "generated: $(date -u +%FT%TZ)"
+          } > assets/SOURCE.txt
+          cp SHA256SUMS.txt assets/ 2>/dev/null || true
+
+      - name: Push to the private builds repository
+        env:
+          BUILD_REPO_KEY: ${{ secrets.BUILD_REPO_KEY }}
+        run: |
+          set -e
+          mkdir -p ~/.ssh
+          printf '%s\n' "$BUILD_REPO_KEY" > ~/.ssh/buildkey
+          chmod 600 ~/.ssh/buildkey
+          ssh-keyscan -t ed25519 github.com >> ~/.ssh/known_hosts 2>/dev/null
+          export GIT_SSH_COMMAND="ssh -i ~/.ssh/buildkey -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
+          git clone --depth 1 git@github.com:eiad451/silent-chat-builds.git builds
+          cd builds
+          git config user.email "silent.ink.hq@gmail.com"
+          git config user.name "Silent Chat build"
+          mkdir -p source-${{ github.run_id }}
+          cp ../assets/* source-${{ github.run_id }}/
+          git add -A
+          git commit -m "source tarball for run ${{ github.run_id }} (upstream ${{ inputs.pin }})"
+          git push origin HEAD:main

@@ -56,9 +56,16 @@ printf '%s' "$RELEASE_KEYSTORE_B64" | base64 -d > TMessagesProj/config/release.k
 OUT="$ROOT/out"
 mkdir -p "$OUT"
 find TMessagesProj_App/build/outputs/apk -name '*.apk' -exec cp {} "$OUT"/ \;
+# The source tarball is published next to the APK, so it must not carry secrets.
+# Restore the upstream files the build injected values into, and never pack the
+# keystore or the Firebase config.
+git checkout -- TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java gradle.properties
+rm -f TMessagesProj/config/release.keystore google-services.json TMessagesProj_App/google-services.json
+
 tar czf "$OUT/silent-chat-source.tar.gz" \
   --exclude=./.git --exclude=./build --exclude=./.gradle --exclude='*/build' \
-  --exclude=./TMessagesProj/config/release.keystore --exclude=./google-services.json .
+  --exclude=./TMessagesProj/config/release.keystore --exclude=./google-services.json \
+  --exclude=./TMessagesProj_App/google-services.json .
 cd "$OUT"
 sha256sum ./* > SHA256SUMS.txt
 ls -la
