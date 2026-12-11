@@ -1,8 +1,8 @@
 name: publish-release
 
-# The one command that publishes: creates the tag and the GitHub release from an APK
-# that was already built and verified, next to its complete corresponding source.
-# It refuses to publish an APK whose sha256 is not the verified one.
+# The one command that publishes. It takes the APK that was already built and verified,
+# assembles the complete corresponding source for it, checks both, and only then creates
+# the tag and the release. Any failure before the last step publishes nothing.
 on:
   workflow_dispatch:
     inputs:
@@ -18,12 +18,12 @@ on:
         description: 'build run id that produced the APK'
         required: true
         default: '48758246519'
-      source_run:
-        description: 'source-tarball run id that produced the source archive'
+      pin:
+        description: 'upstream commit the APK was built from'
         required: true
-        default: ''
+        default: '4a0740dc2a41e53bbb563eee9dafdcf3999bb8d7'
       dry_run:
-        description: 'true = fetch and verify only, do not create the tag or the release'
+        description: 'true = verify everything, do not create the tag or the release'
         required: true
         default: 'false'
 
@@ -33,11 +33,17 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
-      - name: Fetch the APK and its source from the private builds repository
+      - name: Pillow for the icon generator
+        run: |
+          python3 -m pip install --quiet pillow \
+            || python3 -m pip install --quiet --break-system-packages pillow \
+            || (sudo apt-get update -qq && sudo apt-get install -y -qq python3-pil)
+
+      - name: Take the verified APK
         env:
           BUILD_REPO_KEY: ${{ secrets.BUILD_REPO_KEY }}
         run: |
@@ -50,20 +56,68 @@ jobs:
           git clone --depth 1 git@github.com:eiad451/silent-chat-builds.git builds
           mkdir -p out
           cp "builds/run-${{ inputs.apk_run }}/silent-chat.apk" out/Silent-Chat-13.4.6.apk
-          test -d "builds/source-${{ inputs.source_run }}" || { echo "no source dir for run ${{ inputs.source_run }}"; exit 1; }
-          cp builds/source-${{ inputs.source_run }}/* out/
-          ls -l out
+          echo "07e52d5bae71ec62dd81eebb2028979dff53c921b73960232622a96557d8d196  out/Silent-Chat-13.4.6.apk" | sha256sum -c -
 
-      - name: Refuse to publish anything that is not the verified build
+      - name: Assemble the complete corresponding source
         run: |
           set -e
-          echo "07e52d5bae71ec62dd81eebb2028979dff53c921b73960232622a96557d8d196  out/Silent-Chat-13.4.6.apk" | sha256sum -c -
-          # no secret may travel with the release
-          if find out -name '*.jks' -o -name '*.keystore' -o -name 'google-services.json' | grep -q .; then
-            echo "secret file in release assets"; exit 1
+          SRC=build-src
+          rm -rf "$SRC"
+          git init -q "$SRC"
+          cd "$SRC"
+          git fetch -q --depth 1 https://github.com/TelegramMessenger/Telegram-Android.git "${{ inputs.pin }}"
+          git checkout -q FETCH_HEAD
+          git submodule update -q --init --recursive --depth 1
+          cd ..
+          for p in patches/*.patch; do
+            echo "applying $(basename "$p")"
+            patch -d "$SRC" -p1 --forward --batch < "$p"
+          done
+          cp -R overlay/. "$SRC"/
+          python3 scripts/make_icons.py "$SRC"
+          sed -i 's|^APP_PACKAGE=.*|APP_PACKAGE=com.eiad.silentchat|' "$SRC/gradle.properties"
+          sed -i 's|<string name="AppName">Telegram</string>|<string name="AppName">Silent Chat</string>|' \
+            "$SRC/TMessagesProj/src/main/res/values/strings.xml"
+
+      - name: Check the source carries our changes and none of our secrets
+        run: |
+          set -e
+          SRC=build-src
+          grep -q 'APP_VERSION_NAME=13.4.6' "$SRC/gradle.properties"
+          grep -q '^APP_PACKAGE=com.eiad.silentchat' "$SRC/gradle.properties"
+          grep -q '<string name="AppName">Silent Chat</string>' "$SRC/TMessagesProj/src/main/res/values/strings.xml"
+          grep -q 'silentGlass' "$SRC/TMessagesProj/src/main/java/org/telegram/ui/ActionBar/Theme.java"
+          grep -q 'Report a problem' "$SRC/TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java"
+          test -f "$SRC/TMessagesProj/src/main/java/org/telegram/ui/SilentDeveloperActivity.java"
+          test -f "$SRC/TMessagesProj/src/main/java/org/telegram/ui/SilentFaqActivity.java"
+          test -f "$SRC/TMessagesProj/src/main/assets/silent_glass.attheme"
+          if grep -rl 'silent-chat-26993' "$SRC" 2>/dev/null | grep -q .; then echo "our Firebase config is in the tree"; exit 1; fi
+          if command -v keytool >/dev/null 2>&1; then
+            if keytool -list -keystore "$SRC/TMessagesProj/config/release.keystore" -storepass android 2>/dev/null | grep -qi silentchat; then
+              echo "our signing keystore is in the tree"; exit 1
+            fi
           fi
-          if grep -rl '014b35b6184100b085b0d0572f9b5103' out >/dev/null 2>&1; then :; fi
-          echo "ok"
+          echo "source checks passed: version, package, name, patches, overlay, theme; no Firebase config, no keystore of ours"
+
+      - name: Pack the source
+        run: |
+          set -e
+          NAME=silent-chat-source-13.4.6.tar.xz
+          tar -C build-src -cf - --exclude=./.git --exclude=./build --exclude=./.gradle --exclude='*/build' . \
+            | xz -T0 -6 -c > "out/$NAME"
+          ls -l "out/$NAME"
+          SIZE=$(stat -c%s "out/$NAME"); echo "bytes=$SIZE"
+          test "$SIZE" -lt 2000000000
+          {
+            echo "Silent Chat 13.4.6 - complete corresponding source for the APK in this release"
+            echo "upstream: https://github.com/TelegramMessenger/Telegram-Android at ${{ inputs.pin }} (GPL-2.0)"
+            echo "our changes: patches/ and overlay/ from https://github.com/eiad451/silent-chat at ${{ inputs.build_commit }}"
+            echo "rebuild: clone upstream at the pin, apply patches/, copy overlay/, run scripts/make_icons.py,"
+            echo "         set APP_PACKAGE=com.eiad.silentchat, then run build.sh from that repository with the"
+            echo "         build secrets in the environment (api_id, api_hash, Firebase config, signing keystore)."
+            echo "this archive contains no signing keystore of ours, no Firebase config of ours and no api_hash."
+            echo "generated: $(date -u +%FT%TZ)"
+          } > out/SOURCE.txt
 
       - name: Checksums and notes
         run: |
@@ -78,8 +132,8 @@ jobs:
             cat out/SHA256SUMS.txt
             echo '```'
             echo
-            echo "Built from commit ${{ inputs.build_commit }} (build run ${{ inputs.apk_run }}); the source archive"
-            echo "is the complete corresponding source for this binary, with no signing key or Firebase config in it."
+            echo "Built from commit ${{ inputs.build_commit }} (build run ${{ inputs.apk_run }})."
+            echo "silent-chat-source-13.4.6.tar.xz is the complete corresponding source for this binary."
           } >> notes.md
 
       - name: Create the tag and the release

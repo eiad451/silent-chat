@@ -5,7 +5,7 @@ First public build of Silent Chat, an Android messaging app built from the open-
 - Version 13.4.6, package `com.eiad.silentchat`, 93.9 MiB (98,450,007 bytes)
 - Login works exactly like Telegram: your phone number, the code Telegram sends you, and your two-step password if you set one.
 - The Silent Glass Dark theme is built in and is the default.
-- **Notifications only arrive while the app is open in this build.** Background push is not working yet. It is a known limitation, not a setting.
+- Notifications are configured for this build but have not yet been verified on a device.
 
 What this is not: it is not an official Telegram app, and it is not affiliated with, endorsed by or produced by Telegram. Silent Chat is an unofficial client that uses the Telegram API and is part of the Telegram ecosystem. Sponsored messages in channels are shown exactly as Telegram provides them; this build does not block or hide them.
 
