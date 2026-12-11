@@ -1,0 +1,80 @@
+name: source-to-own-repo
+
+# Moves the source archive off the download page into its own public repository, so the
+# release shows only the APK while the source stays published and reachable under GPL-2.0.
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'release whose source asset moves'
+        required: true
+        default: 'v13.4.6-silent.1'
+      source_repo:
+        description: 'public repo that will hold the source'
+        required: true
+        default: 'eiad451/silent-chat-source'
+      source_tag:
+        description: 'release tag in that repo'
+        required: true
+        default: 'v13.4.6-source'
+
+permissions:
+  contents: read
+
+jobs:
+  move:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Take the source archive off the current release
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PAT }}
+        run: |
+          set -e
+          mkdir -p dl
+          gh release download "${{ inputs.release_tag }}" --repo "${{ github.repository }}" \
+            --pattern 'silent-chat-source-13.4.6.tar.xz' --dir dl
+          gh release download "${{ inputs.release_tag }}" --repo "${{ github.repository }}" \
+            --pattern 'SOURCE.txt' --dir dl
+          ls -l dl
+          sha256sum dl/silent-chat-source-13.4.6.tar.xz
+
+      - name: Publish it in its own public repository
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PAT }}
+        run: |
+          set -e
+          gh repo view "${{ inputs.source_repo }}" >/dev/null 2>&1 \
+            || gh repo create "${{ inputs.source_repo }}" --public \
+                 --description "Complete corresponding source for Silent Chat builds (GPL-2.0)"
+          if gh release view "${{ inputs.source_tag }}" --repo "${{ inputs.source_repo }}" >/dev/null 2>&1; then
+            echo "release exists, uploading assets into it"
+          else
+            gh release create "${{ inputs.source_tag }}" --repo "${{ inputs.source_repo }}" \
+              --title "Silent Chat 13.4.6 - complete corresponding source" \
+              --notes-file .github/source-release-notes.md
+          fi
+          gh release upload "${{ inputs.source_tag }}" dl/* --repo "${{ inputs.source_repo }}" --clobber
+          gh release view "${{ inputs.source_tag }}" --repo "${{ inputs.source_repo }}" --json url,assets --jq '{url: .url, assets: [.assets[].name]}'
+
+      - name: Trim the download page to the APK
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PAT }}
+        run: |
+          set -e
+          for a in silent-chat-source-13.4.6.tar.xz SOURCE.txt SHA256SUMS.txt; do
+            gh release delete-asset "${{ inputs.release_tag }}" "$a" --repo "${{ github.repository }}" -y || echo "already gone: $a"
+          done
+          {
+            cat .github/release-notes.md
+            echo
+            echo "## Assets"
+            echo
+            echo '```'
+            echo "07e52d5bae71ec62dd81eebb2028979dff53c921b73960232622a96557d8d196  Silent-Chat-13.4.6.apk"
+            echo '```'
+          } > notes.md
+          gh release edit "${{ inputs.release_tag }}" --repo "${{ github.repository }}" --notes-file notes.md
+          gh release view "${{ inputs.release_tag }}" --repo "${{ github.repository }}" --json url,assets --jq '{url: .url, assets: [.assets[].name]}'
