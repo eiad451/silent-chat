@@ -57,7 +57,10 @@ public class SilentFeatures {
     private static final String CONTROL_URL = RAW_BASE + "/control.json";
 
     private static SharedPreferences prefs() {
-        return MessagesController.getGlobalMainSettings();
+        // Read the app's own preferences directly. MessagesController.getGlobalMainSettings()
+        // builds the whole account-0 controller graph, and doing that from an activity lifecycle
+        // callback is how a launch crash happens; this path touches nothing but the file.
+        return ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", android.content.Context.MODE_PRIVATE);
     }
 
     public static boolean silentMode() {
