@@ -27,8 +27,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 public class SilentCrashTrace {
 
-    private static final String CRASH_FILE = "silent-crash.txt";
+    private static final String CRASH_FILE = "silent-crash.txt";          // last crash, shown on the next launch
+    private static final String PENDING_FILE = "silent-crash-pending.txt"; // not accepted by the server yet
     private static final String SHOWN_FILE = "silent-crash-shown.txt";
+    private static final String UPLOAD_URL = "https://silent-chat-control.eiadhossam703.workers.dev/crash";
     private static final String LAUNCH_FILE = "silent-launches.txt";
     private static final AtomicBoolean installed = new AtomicBoolean(false);
     private static Context appContext;
@@ -73,11 +75,87 @@ public class SilentCrashTrace {
         pw.println("version: " + version());
         pw.println("device: " + Build.MANUFACTURER + " " + Build.MODEL);
         pw.println("android: " + Build.VERSION.RELEASE + " (sdk " + Build.VERSION.SDK_INT + ")");
-        pw.println("thread: " + (thread == null ? "?" : thread.getName()));
+        crashThread = thread == null ? "?" : thread.getName();
+        pw.println("thread: " + crashThread);
         pw.println();
         throwable.printStackTrace(pw);
         pw.flush();
-        writeBoth(appContext, CRASH_FILE, sw.toString());
+        final String report = sw.toString();
+        writeBoth(appContext, CRASH_FILE, report);
+        writeBoth(appContext, PENDING_FILE, report);
+        // The process is about to die, so give the upload a short, bounded chance.
+        // If it does not land, PENDING_FILE stays and the next launch retries it.
+        final Context context = appContext;
+        Thread upload = new Thread(() -> uploadPending(context), "silent-crash-upload");
+        upload.start();
+        try {
+            upload.join(4000);
+        } catch (InterruptedException ignore) {
+        }
+    }
+
+    private static boolean upload(String report) {
+        java.net.HttpURLConnection c = null;
+        try {
+            org.json.JSONObject body = new org.json.JSONObject();
+            body.put("version", version());
+            body.put("device", Build.MANUFACTURER + " " + Build.MODEL);
+            body.put("android", Build.VERSION.RELEASE + " (sdk " + Build.VERSION.SDK_INT + ")");
+            body.put("thread", crashThread == null ? "?" : crashThread);
+            body.put("stack", report);
+            byte[] payload = body.toString().getBytes("UTF-8");
+            if (payload.length > 64 * 1024) {
+                return false;
+            }
+            c = (java.net.HttpURLConnection) new java.net.URL(UPLOAD_URL).openConnection();
+            c.setConnectTimeout(5000);
+            c.setReadTimeout(5000);
+            c.setRequestMethod("POST");
+            c.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+            c.setDoOutput(true);
+            c.setFixedLengthStreamingMode(payload.length);
+            try (java.io.OutputStream out = c.getOutputStream()) {
+                out.write(payload);
+            }
+            int code = c.getResponseCode();
+            // 503 storage unavailable and 429 rate limited are both retry-later, so keep the file
+            return code >= 200 && code < 300;
+        } catch (Throwable ignore) {
+            return false;
+        } finally {
+            if (c != null) {
+                c.disconnect();
+            }
+        }
+    }
+
+    private static String crashThread;
+
+    /** Uploads the pending report, if any, and clears it only when the server accepted it. */
+    static void uploadPending(Context context) {
+        if (context == null) {
+            return;
+        }
+        try {
+            String pending = read(context, PENDING_FILE);
+            if (pending == null || pending.length() == 0) {
+                return;
+            }
+            if (upload(pending)) {
+                try {
+                    context.deleteFile(PENDING_FILE);
+                } catch (Throwable ignore) {
+                }
+                try {
+                    java.io.File dir = context.getExternalFilesDir(null);
+                    if (dir != null) {
+                        new java.io.File(dir, PENDING_FILE).delete();
+                    }
+                } catch (Throwable ignore) {
+                }
+            }
+        } catch (Throwable ignore) {
+        }
     }
 
     private static void writeBoth(Context context, String name, String text) {
@@ -123,6 +201,10 @@ public class SilentCrashTrace {
     /** Records that a process got this far, so a build that dies earlier still leaves a trace. */
     public static void noteLaunch(Context context) {
         install(context);
+        try {
+            new Thread(() -> uploadPending(context), "silent-crash-retry").start();
+        } catch (Throwable ignore) {
+        }
         try {
             String line = "launch " + now() + " version " + version()
                     + " device " + Build.MODEL + " android " + Build.VERSION.RELEASE + "\n";
