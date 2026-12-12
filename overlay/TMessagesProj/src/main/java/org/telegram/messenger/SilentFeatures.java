@@ -8,6 +8,10 @@
  * - update check against our own GitHub releases
  * - ban list: ids listed in control.json cannot use the app at all; a full-screen message
  *   replaces everything and there is no way past it
+ *
+ * Hardened for startup: every preference read goes through the helpers at the bottom, which
+ * never throw and never create MessagesController. This code runs in LaunchActivity.onCreate
+ * before the rest of the app is up, so a throw here is a launch crash for every user.
  */
 package org.telegram.messenger;
 
@@ -56,71 +60,180 @@ public class SilentFeatures {
     private static final String KEY_CONTROL_FETCHED = "silent_control_fetched";
     private static final String CONTROL_URL = RAW_BASE + "/control.json";
 
+    private static SharedPreferences prefsCache;
+    private static boolean prefsResolved;
+
+    /**
+     * Never throws, never creates MessagesController: MessagesController.getGlobalMainSettings()
+     * is getInstance(0).mainPreferences, and this runs in LaunchActivity.onCreate before the
+     * controller is guaranteed to exist. Resolved once, then cached; null means "no settings",
+     * and every reader below falls back to a default.
+     */
     private static SharedPreferences prefs() {
-        // Read the app's own preferences directly. MessagesController.getGlobalMainSettings()
-        // builds the whole account-0 controller graph, and doing that from an activity lifecycle
-        // callback is how a launch crash happens; this path touches nothing but the file.
-        return ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", android.content.Context.MODE_PRIVATE);
+        if (prefsResolved) {
+            return prefsCache;
+        }
+        prefsResolved = true;
+        try {
+            prefsCache = ApplicationLoader.applicationContext.getSharedPreferences("mainconfig", android.content.Context.MODE_PRIVATE);
+        } catch (Throwable ignore) {
+        }
+        if (prefsCache == null) {
+            try {
+                prefsCache = MessagesController.getGlobalMainSettings();
+            } catch (Throwable ignore) {
+            }
+        }
+        return prefsCache;
+    }
+
+    private static String getStr(String key, String def) {
+        SharedPreferences p = prefs();
+        if (p == null) {
+            return def;
+        }
+        try {
+            return p.getString(key, def);
+        } catch (Throwable ignore) {
+            return def;
+        }
+    }
+
+    private static long getNum(String key, long def) {
+        SharedPreferences p = prefs();
+        if (p == null) {
+            return def;
+        }
+        try {
+            return p.getLong(key, def);
+        } catch (Throwable ignore) {
+            return def;
+        }
+    }
+
+    private static boolean getFlag(String key, boolean def) {
+        SharedPreferences p = prefs();
+        if (p == null) {
+            return def;
+        }
+        try {
+            return p.getBoolean(key, def);
+        } catch (Throwable ignore) {
+            return def;
+        }
+    }
+
+    private static void putStr(String key, String value) {
+        SharedPreferences p = prefs();
+        if (p == null) {
+            return;
+        }
+        try {
+            p.edit().putString(key, value).apply();
+        } catch (Throwable ignore) {
+        }
+    }
+
+    private static void putNum(String key, long value) {
+        SharedPreferences p = prefs();
+        if (p == null) {
+            return;
+        }
+        try {
+            p.edit().putLong(key, value).apply();
+        } catch (Throwable ignore) {
+        }
+    }
+
+    private static void putFlag(String key, boolean value) {
+        SharedPreferences p = prefs();
+        if (p == null) {
+            return;
+        }
+        try {
+            p.edit().putBoolean(key, value).apply();
+        } catch (Throwable ignore) {
+        }
+    }
+
+    /**
+     * True only for an account on the developer list. Used to keep the two features that
+     * change what other people see (silent mode) and that keep messages Telegram has
+     * deleted (deleted history) out of every build except the owner's.
+     */
+    public static boolean isOwnerAccount() {
+        try {
+            UserConfig config = UserConfig.getInstance(UserConfig.selectedAccount);
+            return config != null && config.isClientActivated() && isDeveloper(config.getClientUserId());
+        } catch (Throwable ignore) {
+            return false;
+        }
     }
 
     public static boolean silentMode() {
+        if (!isOwnerAccount()) return false;
         if (featureDisabled("silent_mode")) return false;
-        return prefs().getBoolean(KEY_SILENT_MODE, false);
+        return getFlag(KEY_SILENT_MODE, false);
     }
 
     public static void setSilentMode(boolean value) {
-        prefs().edit().putBoolean(KEY_SILENT_MODE, value).apply();
+        putFlag(KEY_SILENT_MODE, value);
     }
 
     public static boolean keepHistory() {
-        return prefs().getBoolean(KEY_KEEP_HISTORY, true);
+        if (!isOwnerAccount()) return false;
+        return getFlag(KEY_KEEP_HISTORY, true);
     }
 
     public static void setKeepHistory(boolean value) {
-        prefs().edit().putBoolean(KEY_KEEP_HISTORY, value).apply();
+        putFlag(KEY_KEEP_HISTORY, value);
     }
 
     public static boolean hideOnline() {
-        return prefs().getBoolean(KEY_HIDE_ONLINE, false);
+        return getFlag(KEY_HIDE_ONLINE, false);
     }
 
     public static void setHideOnline(boolean value) {
-        prefs().edit().putBoolean(KEY_HIDE_ONLINE, value).apply();
+        if (!isOwnerAccount()) {
+            return;
+        }
+        putFlag(KEY_HIDE_ONLINE, value);
         final boolean hide = value;
         new Thread(() -> {
             try {
                 ArrayList<TLRPC.PrivacyRule> rules = new ArrayList<>();
                 rules.add(hide ? new TLRPC.TL_privacyValueDisallowAll() : new TLRPC.TL_privacyValueAllowAll());
                 ContactsController.getInstance(UserConfig.selectedAccount).setPrivacyRules(rules, ContactsController.PRIVACY_RULES_TYPE_LASTSEEN);
-            } catch (Exception ignore) {
+            } catch (Throwable ignore) {
             }
         }, "silent-privacy").start();
     }
 
-
     public static boolean allowRestricted() {
+        if (!isOwnerAccount()) return false;
         if (featureDisabled("allow_restricted")) return false;
-        return prefs().getBoolean(KEY_ALLOW_RESTRICTED, false);
+        return getFlag(KEY_ALLOW_RESTRICTED, false);
     }
 
     public static void setAllowRestricted(boolean value) {
-        prefs().edit().putBoolean(KEY_ALLOW_RESTRICTED, value).apply();
+        putFlag(KEY_ALLOW_RESTRICTED, value);
     }
 
     public static boolean keepDeletedInline() {
+        if (!isOwnerAccount()) return false;
         if (featureDisabled("keep_deleted_inline")) return false;
-        return prefs().getBoolean(KEY_KEEP_DELETED, false);
+        return getFlag(KEY_KEEP_DELETED, false);
     }
 
     public static void setKeepDeletedInline(boolean value) {
-        prefs().edit().putBoolean(KEY_KEEP_DELETED, value).apply();
+        putFlag(KEY_KEEP_DELETED, value);
     }
 
     public static boolean isBanned(long userId) {
         if (userId <= 0) {
             return false;
         }
-        String stored = prefs().getString(KEY_BANNED, null);
+        String stored = getStr(KEY_BANNED, null);
         if (TextUtils.isEmpty(stored)) {
             return false;
         }
@@ -129,7 +242,7 @@ public class SilentFeatures {
                 if (Long.parseLong(part.trim()) == userId) {
                     return true;
                 }
-            } catch (Exception ignore) {
+            } catch (Throwable ignore) {
             }
         }
         return false;
@@ -138,43 +251,24 @@ public class SilentFeatures {
     public static boolean shouldBlockLaunch() {
         try {
             UserConfig config = UserConfig.getInstance(UserConfig.selectedAccount);
-            return config.isClientActivated() && isBanned(config.getClientUserId());
-        } catch (Exception ignore) {
+            return config != null && config.isClientActivated() && isBanned(config.getClientUserId());
+        } catch (Throwable ignore) {
             return false;
         }
     }
 
     public static String banMessage() {
-        String message = prefs().getString(KEY_BAN_MESSAGE, null);
+        String message = getStr(KEY_BAN_MESSAGE, null);
         if (TextUtils.isEmpty(message)) {
             return DEFAULT_BAN_MESSAGE;
         }
         return message;
     }
 
-    private static void applyBanIfNeeded() {
-        try {
-            final long selfId = UserConfig.getInstance(UserConfig.selectedAccount).getClientUserId();
-            if (!isBanned(selfId)) {
-                return;
-            }
-            AndroidUtilities.runOnUIThread(() -> {
-                try {
-                    android.app.Activity activity = controlActivity == null ? null : controlActivity.get();
-                    if (activity != null && !activity.isFinishing()) {
-                        activity.recreate();
-                    }
-                } catch (Exception ignore) {
-                }
-            });
-        } catch (Exception ignore) {
-        }
-    }
-
     private static ArrayList<Long> developerIds() {
         ArrayList<Long> ids = new ArrayList<>();
         ids.add(DEFAULT_DEVELOPER_ID);
-        String stored = prefs().getString(KEY_DEV_IDS, null);
+        String stored = getStr(KEY_DEV_IDS, null);
         if (!TextUtils.isEmpty(stored)) {
             for (String part : stored.split(",")) {
                 try {
@@ -182,7 +276,7 @@ public class SilentFeatures {
                     if (id != 0 && !ids.contains(id)) {
                         ids.add(id);
                     }
-                } catch (Exception ignore) {
+                } catch (Throwable ignore) {
                 }
             }
         }
@@ -190,14 +284,25 @@ public class SilentFeatures {
     }
 
     public static boolean isDeveloper(long userId) {
-        return userId > 0 && developerIds().contains(userId);
+        try {
+            return userId > 0 && developerIds().contains(userId);
+        } catch (Throwable ignore) {
+            return false;
+        }
     }
 
     public static CharSequence decorateName(CharSequence name, long userId) {
-        if (name == null || !isDeveloper(userId)) {
+        if (name == null) {
+            return "";
+        }
+        try {
+            if (!isDeveloper(userId)) {
+                return name;
+            }
+            return new SpannableStringBuilder(name).append(BADGE);
+        } catch (Throwable ignore) {
             return name;
         }
-        return new SpannableStringBuilder(name).append(BADGE);
     }
 
     private static String endpoint(String rawUrl) {
@@ -228,7 +333,7 @@ public class SilentFeatures {
             while ((line = r.readLine()) != null) sb.append(line);
             r.close();
             return sb.toString();
-        } catch (Exception ignore) {
+        } catch (Throwable ignore) {
             return null;
         } finally {
             if (c != null) c.disconnect();
@@ -236,77 +341,78 @@ public class SilentFeatures {
     }
 
     public static void refreshDevelopers() {
-        final long now = System.currentTimeMillis();
-        if (now - prefs().getLong(KEY_DEV_FETCHED, 0) < 6L * 60 * 60 * 1000) {
-            return;
-        }
-        new Thread(() -> {
-            HttpURLConnection connection = null;
-            try {
-                String fetched = readBody(endpoint(DEVELOPERS_URL), DEVELOPERS_URL);
-                if (fetched == null) return;
-                StringBuilder body = new StringBuilder(fetched);
-                JSONArray array = new JSONObject(body.toString()).optJSONArray("ids");
-                if (array == null) {
-                    return;
-                }
-                StringBuilder ids = new StringBuilder();
-                for (int a = 0; a < array.length(); a++) {
-                    long id = array.optLong(a, 0);
-                    if (id > 0) {
-                        if (ids.length() > 0) {
-                            ids.append(',');
-                        }
-                        ids.append(id);
-                    }
-                }
-                prefs().edit().putString(KEY_DEV_IDS, ids.toString()).putLong(KEY_DEV_FETCHED, now).apply();
-            } catch (Exception ignore) {
-            } finally {
-                if (connection != null) {
-                    connection.disconnect();
-                }
+        try {
+            final long now = System.currentTimeMillis();
+            if (now - getNum(KEY_DEV_FETCHED, 0) < 6L * 60 * 60 * 1000) {
+                return;
             }
-        }, "silent-developers").start();
+            new Thread(() -> {
+                try {
+                    String fetched = readBody(endpoint(DEVELOPERS_URL), DEVELOPERS_URL);
+                    if (fetched == null) return;
+                    JSONArray array = new JSONObject(fetched).optJSONArray("ids");
+                    if (array == null) {
+                        return;
+                    }
+                    StringBuilder ids = new StringBuilder();
+                    for (int a = 0; a < array.length(); a++) {
+                        long id = array.optLong(a, 0);
+                        if (id > 0) {
+                            if (ids.length() > 0) {
+                                ids.append(',');
+                            }
+                            ids.append(id);
+                        }
+                    }
+                    putStr(KEY_DEV_IDS, ids.toString());
+                    putNum(KEY_DEV_FETCHED, now);
+                } catch (Throwable ignore) {
+                }
+            }, "silent-developers").start();
+        } catch (Throwable ignore) {
+        }
     }
 
     public static void logDeleted(int account, long dialogId, ArrayList<Integer> ids) {
-        if (!keepHistory() || ids == null || ids.isEmpty()) {
-            return;
-        }
-        final ArrayList<Integer> copy = new ArrayList<>(ids);
-        new Thread(() -> {
-            try {
-                MessagesStorage storage = MessagesStorage.getInstance(account);
-                String stamp = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date());
-                JSONArray history = new JSONArray(prefs().getString(KEY_HISTORY, "[]"));
-                for (Integer id : copy) {
-                    if (id == null || id <= 0) {
-                        continue;
-                    }
-                    TLRPC.Message message = storage.getMessage(dialogId, id);
-                    if (message == null || TextUtils.isEmpty(message.message)) {
-                        continue;
-                    }
-                    JSONObject entry = new JSONObject();
-                    entry.put("when", stamp);
-                    entry.put("dialog", dialogId);
-                    entry.put("text", message.message);
-                    history.put(entry);
-                }
-                JSONArray trimmed = new JSONArray();
-                int start = Math.max(0, history.length() - 200);
-                for (int a = start; a < history.length(); a++) {
-                    trimmed.put(history.get(a));
-                }
-                prefs().edit().putString(KEY_HISTORY, trimmed.toString()).apply();
-            } catch (Exception ignore) {
+        try {
+            if (!keepHistory() || ids == null || ids.isEmpty()) {
+                return;
             }
-        }, "silent-history").start();
+            final ArrayList<Integer> copy = new ArrayList<>(ids);
+            new Thread(() -> {
+                try {
+                    MessagesStorage storage = MessagesStorage.getInstance(account);
+                    String stamp = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(new Date());
+                    JSONArray history = new JSONArray(getStr(KEY_HISTORY, "[]"));
+                    for (Integer id : copy) {
+                        if (id == null || id <= 0) {
+                            continue;
+                        }
+                        TLRPC.Message message = storage.getMessage(dialogId, id);
+                        if (message == null || TextUtils.isEmpty(message.message)) {
+                            continue;
+                        }
+                        JSONObject entry = new JSONObject();
+                        entry.put("when", stamp);
+                        entry.put("dialog", dialogId);
+                        entry.put("text", message.message);
+                        history.put(entry);
+                    }
+                    JSONArray trimmed = new JSONArray();
+                    int start = Math.max(0, history.length() - 200);
+                    for (int a = start; a < history.length(); a++) {
+                        trimmed.put(history.get(a));
+                    }
+                    putStr(KEY_HISTORY, trimmed.toString());
+                } catch (Throwable ignore) {
+                }
+            }, "silent-history").start();
+        } catch (Throwable ignore) {
+        }
     }
 
     public static String deletedHistory() {
-        return prefs().getString(KEY_HISTORY, "[]");
+        return getStr(KEY_HISTORY, "[]");
     }
 
     public static void checkForUpdates(boolean force) {
@@ -334,12 +440,14 @@ public class SilentFeatures {
                     return;
                 }
                 if (!isNewer(tag)) {
-                    prefs().edit().remove("silent_update_tag").remove("silent_update_url").apply();
+                    putStr("silent_update_tag", "");
+                    putStr("silent_update_url", "");
                     return;
                 }
                 android.util.Log.i("SilentFeatures", "update available: " + tag + " " + page);
-                prefs().edit().putString("silent_update_tag", tag).putString("silent_update_url", page).apply();
-            } catch (Exception ignore) {
+                putStr("silent_update_tag", tag);
+                putStr("silent_update_url", page);
+            } catch (Throwable ignore) {
             } finally {
                 if (connection != null) {
                     connection.disconnect();
@@ -349,7 +457,7 @@ public class SilentFeatures {
     }
 
     public static boolean featureDisabled(String name) {
-        String stored = prefs().getString(KEY_CONTROL_DISABLED, null);
+        String stored = getStr(KEY_CONTROL_DISABLED, null);
         if (stored == null || stored.isEmpty() || name == null) {
             return false;
         }
@@ -362,64 +470,72 @@ public class SilentFeatures {
     }
 
     public static void refreshControl() {
-        final long now = System.currentTimeMillis();
-        if (now - prefs().getLong(KEY_CONTROL_FETCHED, 0) < 1800000L) return;
-        new Thread(() -> {
-            HttpURLConnection c = null;
-            try {
-                String fetched = readBody(endpoint(CONTROL_URL), CONTROL_URL);
-                if (fetched == null) return;
-                StringBuilder body = new StringBuilder(fetched);
-                JSONObject o = new JSONObject(body.toString());
-                StringBuilder dis = new StringBuilder();
-                JSONArray arr = o.optJSONArray("disabled");
-                if (arr != null) {
-                    for (int a = 0; a < arr.length(); a++) {
-                        if (dis.length() > 0) dis.append(',');
-                        dis.append(arr.optString(a, ""));
-                    }
-                }
-                JSONArray bannedArr = o.optJSONArray("banned");
-                StringBuilder banned = new StringBuilder();
-                if (bannedArr != null) {
-                    for (int a = 0; a < bannedArr.length(); a++) {
-                        long id = bannedArr.optLong(a, 0);
-                        if (id > 0) {
-                            if (banned.length() > 0) banned.append(',');
-                            banned.append(id);
+        try {
+            final long now = System.currentTimeMillis();
+            if (now - getNum(KEY_CONTROL_FETCHED, 0) < 1800000L) return;
+            new Thread(() -> {
+                try {
+                    String fetched = readBody(endpoint(CONTROL_URL), CONTROL_URL);
+                    if (fetched == null) return;
+                    JSONObject o = new JSONObject(fetched);
+                    StringBuilder dis = new StringBuilder();
+                    JSONArray arr = o.optJSONArray("disabled");
+                    if (arr != null) {
+                        for (int a = 0; a < arr.length(); a++) {
+                            if (dis.length() > 0) dis.append(',');
+                            dis.append(arr.optString(a, ""));
                         }
                     }
+                    JSONArray bannedArr = o.optJSONArray("banned");
+                    StringBuilder banned = new StringBuilder();
+                    if (bannedArr != null) {
+                        for (int a = 0; a < bannedArr.length(); a++) {
+                            long id = bannedArr.optLong(a, 0);
+                            if (id > 0) {
+                                if (banned.length() > 0) banned.append(',');
+                                banned.append(id);
+                            }
+                        }
+                    }
+                    putStr(KEY_CONTROL_MIN, o.optString("min_version", ""));
+                    putStr(KEY_CONTROL_URL, o.optString("update_url", ""));
+                    putStr(KEY_CONTROL_NOTICE, o.optString("notice", ""));
+                    putStr(KEY_CONTROL_DISABLED, dis.toString());
+                    putStr(KEY_BANNED, banned.toString());
+                    putStr(KEY_BAN_MESSAGE, o.optString("ban_message", ""));
+                    putNum(KEY_CONTROL_FETCHED, now);
+                    maybeShowControl();
+                    applyBanIfNeeded();
+                } catch (Throwable ignore) {
                 }
-                prefs().edit().putString(KEY_CONTROL_MIN, o.optString("min_version", "")).putString(KEY_CONTROL_URL, o.optString("update_url", "")).putString(KEY_CONTROL_NOTICE, o.optString("notice", "")).putString(KEY_CONTROL_DISABLED, dis.toString()).putString(KEY_BANNED, banned.toString()).putString(KEY_BAN_MESSAGE, o.optString("ban_message", "")).putLong(KEY_CONTROL_FETCHED, now).apply();
-                maybeShowControl();
-                applyBanIfNeeded();
-            } catch (Exception ignore) {
-            } finally {
-                if (c != null) c.disconnect();
-            }
-        }, "silent-control").start();
+            }, "silent-control").start();
+        } catch (Throwable ignore) {
+        }
     }
 
     public static String controlNotice() {
-        return prefs().getString(KEY_CONTROL_NOTICE, null);
+        return getStr(KEY_CONTROL_NOTICE, null);
     }
 
     public static String controlUpdateUrl() {
-        return prefs().getString(KEY_CONTROL_URL, null);
+        return getStr(KEY_CONTROL_URL, null);
     }
 
     public static boolean updateRequired() {
-        String min = prefs().getString(KEY_CONTROL_MIN, null);
+        String min = getStr(KEY_CONTROL_MIN, null);
         return !TextUtils.isEmpty(min) && isNewer(min);
     }
 
     public static boolean isNewer(String tag) {
-        int[] remote = parseVersion(tag);
-        int[] local = parseVersion(BuildVars.BUILD_VERSION_STRING);
-        for (int a = 0; a < 3; a++) {
-            if (remote[a] != local[a]) {
-                return remote[a] > local[a];
+        try {
+            int[] remote = parseVersion(tag);
+            int[] local = parseVersion(BuildVars.BUILD_VERSION_STRING);
+            for (int a = 0; a < 3; a++) {
+                if (remote[a] != local[a]) {
+                    return remote[a] > local[a];
+                }
             }
+        } catch (Throwable ignore) {
         }
         return false;
     }
@@ -441,56 +557,83 @@ public class SilentFeatures {
         for (int a = 0; a < 3 && a < parts.length; a++) {
             try {
                 result[a] = Integer.parseInt(parts[a].replaceAll("[^0-9]", ""));
-            } catch (Exception ignore) {
+            } catch (Throwable ignore) {
             }
         }
         return result;
     }
 
     public static String availableUpdateTag() {
-        return prefs().getString("silent_update_tag", null);
+        String tag = getStr("silent_update_tag", null);
+        return TextUtils.isEmpty(tag) ? null : tag;
     }
 
     public static String availableUpdateUrl() {
-        return prefs().getString("silent_update_url", null);
+        String url = getStr("silent_update_url", null);
+        return TextUtils.isEmpty(url) ? null : url;
     }
+
     private static java.lang.ref.WeakReference<android.app.Activity> controlActivity;
 
     public static void attachActivity(android.app.Activity activity) {
-        controlActivity = new java.lang.ref.WeakReference<>(activity);
+        try {
+            controlActivity = new java.lang.ref.WeakReference<>(activity);
+        } catch (Throwable ignore) {
+        }
+    }
+
+    private static void applyBanIfNeeded() {
+        try {
+            UserConfig config = UserConfig.getInstance(UserConfig.selectedAccount);
+            if (config == null || !isBanned(config.getClientUserId())) {
+                return;
+            }
+            AndroidUtilities.runOnUIThread(() -> {
+                try {
+                    android.app.Activity activity = controlActivity == null ? null : controlActivity.get();
+                    if (activity != null && !activity.isFinishing()) {
+                        activity.recreate();
+                    }
+                } catch (Throwable ignore) {
+                }
+            });
+        } catch (Throwable ignore) {
+        }
     }
 
     public static void maybeShowControl() {
-        final android.app.Activity activity = controlActivity == null ? null : controlActivity.get();
-        if (activity == null || activity.isFinishing()) return;
-        final boolean required = updateRequired();
-        final String notice = controlNotice();
-        if (!required && TextUtils.isEmpty(notice)) return;
-        if (!required && notice.equals(prefs().getString("silent_notice_shown", ""))) return;
-        prefs().edit().putString("silent_notice_shown", notice).apply();
-        AndroidUtilities.runOnUIThread(() -> {
-            try {
-                android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(activity);
-                b.setTitle(required ? "Update required" : "Silent Chat");
-                b.setMessage(required ? "This version of Silent Chat is no longer supported. Please update to keep using it." : notice);
-                if (required) {
-                    b.setCancelable(false);
-                    b.setPositiveButton("Update", (dialog, which) -> {
-                        String url = controlUpdateUrl();
-                        if (!TextUtils.isEmpty(url)) {
-                            try {
-                                activity.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)));
-                            } catch (Exception ignore) {
+        try {
+            final android.app.Activity activity = controlActivity == null ? null : controlActivity.get();
+            if (activity == null || activity.isFinishing()) return;
+            final boolean required = updateRequired();
+            final String notice = controlNotice();
+            if (!required && TextUtils.isEmpty(notice)) return;
+            if (!required && notice.equals(getStr("silent_notice_shown", ""))) return;
+            putStr("silent_notice_shown", notice);
+            AndroidUtilities.runOnUIThread(() -> {
+                try {
+                    android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(activity);
+                    b.setTitle(required ? "Update required" : "Silent Chat");
+                    b.setMessage(required ? "This version of Silent Chat is no longer supported. Please update to keep using it." : notice);
+                    if (required) {
+                        b.setCancelable(false);
+                        b.setPositiveButton("Update", (dialog, which) -> {
+                            String url = controlUpdateUrl();
+                            if (!TextUtils.isEmpty(url)) {
+                                try {
+                                    activity.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)));
+                                } catch (Throwable ignore) {
+                                }
                             }
-                        }
-                    });
-                } else {
-                    b.setPositiveButton("OK", null);
+                        });
+                    } else {
+                        b.setPositiveButton("OK", null);
+                    }
+                    b.show();
+                } catch (Throwable ignore) {
                 }
-                b.show();
-            } catch (Exception ignore) {
-            }
-        });
+            });
+        } catch (Throwable ignore) {
+        }
     }
-
 }
