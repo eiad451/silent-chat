@@ -1,10 +1,12 @@
 --- a/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
 +++ b/TMessagesProj/src/main/java/org/telegram/ui/LaunchActivity.java
-@@ -467,6 +467,7 @@
+@@ -467,6 +467,9 @@
          frameLayout.setClipToPadding(false);
          frameLayout.setClipChildren(false);
          setContentView(frameLayout);
 +        org.telegram.messenger.SilentFeatures.attachActivity(this);
++        org.telegram.messenger.SilentCrashTrace.noteLaunch(this);
++        org.telegram.messenger.SilentCrashTrace.showLastCrashIfAny(this);
          rootAnimatedInsetsListener = new WindowAnimatedInsetsProvider(frameLayout);
          PipCoordinator.getInstance().onActivityCreate(this, createActivityVisibilityController(false));
  

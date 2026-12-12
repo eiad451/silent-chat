@@ -1,0 +1,14 @@
+--- a/TMessagesProj_App/src/main/AndroidManifest.xml
++++ b/TMessagesProj_App/src/main/AndroidManifest.xml
+@@ -5,6 +5,11 @@
+ 
+     <application android:name="org.telegram.messenger.ApplicationLoaderImpl" tools:replace="name">
++        <provider
++            android:name="org.telegram.messenger.SilentCrashProvider"
++            android:authorities="com.eiad.silentchat.crashtrace"
++            android:exported="false"
++            android:initOrder="1" />
+         <service
+             android:name="org.telegram.messenger.GoogleVoiceClientService"
+             android:exported="true"
+             android:foregroundServiceType="dataSync"
